@@ -48,9 +48,17 @@ Use Node 24 and pnpm 11. Inspect the working tree before editing and preserve un
   engine's `draftCanContinue` on a throwaway copy of the player's own view (`moveOutcome`), so
   the turn-ending step shows a turn summary first and merger decisions warn when undo stops.
 - Preserve two-player bank mode, four hands, team play and dropped-player behavior when changing rules.
-- BGS bot seats use the wrapper's `moveAI`, which plays one turn from `src/bot.ts`. The bot decides
-  only from `viewFor` for its own player; `bot.spec.ts` checks this by disguising hidden information.
-  Measure strength changes with `node dist-test/src/bot.bench.js <games> random|simple|bot`.
+- BGS bot seats use the wrapper's `moveAI`, which plays one turn with the Monte Carlo search bot
+  (`src/mcts.ts`, a fixed sample count so moves repeat) over the heuristic in `src/bot.ts`. Both
+  decide only from `viewFor` for their own player; `bot.spec.ts` and `mcts.spec.ts` check this by
+  disguising hidden information. BGS stops an engine call after 10 s and flags calls over 2 s.
+  Measure heuristic changes with `node dist-test/src/bot.bench.js <games> random|simple|bot`.
+- Rule editions (`edition`: Lloyd's, 2016, 1962) and board sizes (`boardSize`) live in
+  `src/rules.ts`, `src/prices.ts` and `src/tiles.ts` (rules.md §17). Board geometry comes from the
+  board's length (`gridOf`), and prices, bonuses and share totals take the game's options; never
+  reintroduce fixed 12×9 or 25-share constants. Classic games must keep their normalized options.
+- Stock sale is an optional house rule (`stockSale`, default off): sell shares back at current
+  prices before buying (rules.md §9.2).
 - Put new UI/log/tutorial text in all 17 catalogs under `packages/viewer/src/lib/locales/`.
   Keep chain names and tile coordinates unchanged. CMS text and setup labels have separate
   translations; do not claim they are translated merely because viewer catalogs are complete.
