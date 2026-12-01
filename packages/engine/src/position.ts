@@ -121,6 +121,13 @@ export function positionAt(state: GameState, to: number): PublicPosition {
 				bank[entry.to] -= entry.count;
 				break;
 			}
+			case "soldStock": {
+				const seat = seats[entry.seat]!;
+				seat.cash += entry.proceeds;
+				seat.shares[entry.chain] -= entry.count;
+				bank[entry.chain] += entry.count;
+				break;
+			}
 			case "bought": {
 				const seat = seats[entry.seat]!;
 				seat.cash -= entry.cost;

@@ -3,6 +3,7 @@ import { CHAIN_IDS, type ChainId } from "./config.js";
 import { merger } from "./merger.js";
 import { currentSeat, sanitizeMove } from "./moves.js";
 import { sharePurchaseLimit } from "./options.js";
+import { maxStockSale } from "./stock-sale.js";
 import { maxStockSwap } from "./stock-swap.js";
 import { tileLabel } from "./tiles.js";
 import type { GameState, Move, Shares } from "./types.js";
@@ -83,6 +84,11 @@ function phaseCandidates(state: GameState): Move[] {
 					for (let count = 1; count <= max; count++) {
 						moves.push({ type: "swap", from, to, count });
 					}
+				}
+			}
+			for (const chain of active) {
+				for (let count = 1; count <= maxStockSale(state, chain); count++) {
+					moves.push({ type: "sell", chain, count });
 				}
 			}
 			return moves;

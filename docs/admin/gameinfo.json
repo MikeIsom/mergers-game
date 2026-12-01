@@ -160,6 +160,12 @@
 			]
 		},
 		{
+			"name": "stockSale",
+			"label": "Stock sale (sell shares back to the bank on your turn, optional variant)",
+			"type": "checkbox",
+			"default": false
+		},
+		{
 			"name": "twoTiles",
 			"label": "Two tiles per turn",
 			"type": "checkbox",

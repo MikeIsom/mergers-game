@@ -101,6 +101,13 @@ three of the allowance. You can still buy up to the game’s **Shares per turn**
 (**3** by default) afterward; the two allowances are independent.
 Swaps can be undone until you finish buying. This is an optional house rule.
 
+### Optional stock sales
+
+If the game uses **Stock sale**, after your tile and any mergers are fully resolved you may
+sell shares you own back to the bank at the current price, before buying. Only chains on
+the board can be sold. You may sell from several chains, and spend the money on that
+turn's purchases. Sales can be undone until you finish buying. This is an optional house rule.
+
 ## Price table
 
 Find a chain's size in the column for its tier.
@@ -158,6 +165,7 @@ Because replaying the game would show the full history, replay is only available
 - **Two tiles per turn:** two tiles placed every turn (see above).
 - **Tiles in hand:** 6 (standard), 8, 10 or 12 tiles in each hand, with or without two tiles per turn.
 - **Shares per turn:** buy up to 3 (standard), 4 or 5 shares in total per turn, independently of stock swaps.
+- **Stock sale:** sell shares back to the bank at current prices before buying (see above).
 - **Stock swap:** optional 1:1 exchanges with the bank before buying; Off / 3 / 5 / 7 / Unlimited shares per turn (see above).
 - **What players see of each other's cash and stock:** private (standard), cash only, cash and total share count, or everything (see above).
 - **Team play** (4 players only): seats 1 and 3 play against seats 2 and 4; each team's money is added together at the end.

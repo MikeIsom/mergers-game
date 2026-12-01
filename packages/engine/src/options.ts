@@ -19,6 +19,8 @@ export interface GameOptions {
 	sharesPerTurn?: 4 | 5;
 	/** Omitted when off, like stockSwap. */
 	twoTiles?: true;
+	/** rules.md §9.2: shares may be sold back to the bank before buying (house rule). Omitted when off. */
+	stockSale?: true;
 	/** Omitted at the legacy size (6, or 8 with twoTiles), so games created before it replay. */
 	handSize?: 6 | 8 | 10 | 12;
 	/**
@@ -148,6 +150,10 @@ export function normalizeOptions(
 		} else {
 			ignored.push({ option: "stockSwap", value: raw.stockSwap, reason: "unknown value" });
 		}
+	}
+
+	if (raw.stockSale === true) {
+		options.stockSale = true;
 	}
 
 	if (raw.sharesPerTurn !== undefined) {

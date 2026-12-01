@@ -263,6 +263,15 @@ when at least two chains are active and the bank has stock in one. Dropped playe
 Swaps and their cash differences are public once committed. Until buying ends the turn,
 swap choices can be undone through the normal private turn draft without extra history or time.
 
+### 9.2 Optional stock sales (house rule)
+
+With `stockSale` enabled, at the same point as swaps (after placement and **all** merger and
+bank-tile resolution, before buying) the active seat may sell any number of its shares in
+active chains back to the bank at their current prices. Sales may be split across several
+moves and chains, may fund that turn's purchases, and stay private turn drafts until the turn
+ends. Chains not on the board cannot be sold this way. A sale-enabled buy step is not skipped
+while any chain is active, so skipping never reveals secret holdings. Off is the default.
+
 ## 10. Majority Bonuses
 
 Bonuses are paid by the bank, based on how many shares each player holds in the chain
@@ -422,6 +431,7 @@ switches on one engine, not as separate code paths. Defaults reproduce the stand
 | `autoEnd` | true / false | false | When true, the game ends automatically at the end of the turn in which an end condition (§11.1) first holds, instead of waiting for an announcement. |
 | `sharesPerTurn` | 3 / 4 / 5 | 3 | Maximum shares purchased per turn in total across all active chains (house rule). Independent of stock swaps; see §9. |
 | `stockSwap` | `off` / 3 / 5 / 7 / `unlimited` | `off` | Optional 1:1 exchanges with the bank before buying, paying or receiving the price difference. See §9.1. |
+| `stockSale` | true / false | false | Shares may be sold back to the bank at current prices before buying (house rule). See §9.2. |
 | `twoTiles` | true / false | false | Two placements per turn (house rule). See §4.1. |
 | `handSize` | 6 / 8 / 10 / 12 | 6 | Tiles each seat draws at setup and refills to (house rule), with or without `twoTiles`. **[DECISION]** Without `handSize` in the init options (games created before it), hands hold 6, or 8 with `twoTiles`; normalized options omit `handSize` at that legacy size so those games replay identically. Twelve tiles for each of 6 players use 78 of the 108 tiles at setup, counting turn-order tiles. |
 | `limitedLog` | true / false | false | The log shows only the current turn and the round before it until the game ends (house rule). See §13. |

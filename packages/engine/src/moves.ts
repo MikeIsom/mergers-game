@@ -12,6 +12,7 @@ import {
 	startMerger,
 	survivorCandidates,
 } from "./merger.js";
+import { maxStockSale, sellStock } from "./stock-sale.js";
 import { maxStockSwap, swapStock } from "./stock-swap.js";
 import { sharePrice } from "./prices.js";
 import { canAnnounce, endGame } from "./scoring.js";
@@ -78,6 +79,15 @@ export function sanitizeMove(state: GameState, raw: unknown, seat: number): Move
 			throw new Error("That stock swap exceeds the allowance, your holdings, available bank stock or cash");
 		}
 		return { type: "swap", from: raw.from, to: raw.to, count: raw.count as number };
+	}
+	if (raw.type === "sell") {
+		if (!isChainId(raw.chain) || !Number.isInteger(raw.count) || (raw.count as number) < 1) {
+			throw new Error("Choose an active chain and a positive whole number of shares");
+		}
+		if ((raw.count as number) > maxStockSale(state, raw.chain)) {
+			throw new Error("You cannot sell that many shares now");
+		}
+		return { type: "sell", chain: raw.chain, count: raw.count as number };
 	}
 	if (raw.type !== state.phase) {
 		throw new Error(`Expected a "${state.phase}" move`);
@@ -279,6 +289,9 @@ function perform(state: GameState, move: Move, seat: number, auto: boolean): voi
 			break;
 		case "swap":
 			swapStock(state, move.from, move.to, move.count);
+			break;
+		case "sell":
+			sellStock(state, move.chain, move.count);
 			break;
 		case "buy":
 			buyShares(state, move.shares);

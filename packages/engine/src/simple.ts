@@ -83,6 +83,8 @@ export function turnSummary(state: GameState, index: number): string {
 				`merged ${list(entry.defunct.map(chainName))} into ${chainName(entry.survivor)}`;
 		} else if (entry.type === "swapped") {
 			parts.push(`swapped ${entry.count} ${chainName(entry.from)} for ${entry.count} ${chainName(entry.to)}`);
+		} else if (entry.type === "soldStock") {
+			parts.push(`sold ${entry.count} ${chainName(entry.chain)}`);
 		} else if (entry.type === "bought" && Object.keys(entry.shares).length > 0) {
 			parts.push(`bought ${shareList(entry.shares)}`);
 		} else if (entry.type === "announced") {
@@ -126,6 +128,8 @@ export function simpleLine(state: GameState, entry: LogEntry): string {
 					return `${name} sold ${move.sell} and traded ${move.trade}${auto}`;
 				case "swap":
 					return `${name} swapped ${move.count} ${chainName(move.from)} for ${move.count} ${chainName(move.to)}`;
+				case "sell":
+					return `${name} sold ${move.count} ${chainName(move.chain)}`;
 				case "buy": {
 					const bought = shareList(move.shares);
 					return bought ? `${name} bought ${bought}${auto}` : `${name} bought nothing${auto}`;
@@ -185,6 +189,8 @@ export function simpleLine(state: GameState, entry: LogEntry): string {
 			return `The bank's tile ${tileLabel(entry.tile)} ${BANK_TILE[entry.result]}`;
 		case "swapped":
 			return `${seat(entry.seat)} swapped ${entry.count} ${chainName(entry.from)} for ${entry.count} ${chainName(entry.to)} (${entry.cost > 0 ? "paid " + money(entry.cost) : entry.cost < 0 ? "received " + money(-entry.cost) : "no cash difference"})`;
+		case "soldStock":
+			return `${seat(entry.seat)} sold ${entry.count} ${chainName(entry.chain)} for ${money(entry.proceeds)}`;
 		case "bought": {
 			const bought = shareList(entry.shares);
 			return bought

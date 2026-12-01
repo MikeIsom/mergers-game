@@ -23,6 +23,10 @@ export function buyStepAvailable(state: GameState): boolean {
 	if (state.options.stockSwap && active.length > 1 && active.some((chain) => state.bank[chain] > 0)) {
 		return true;
 	}
+	// Likewise a sale may be possible whenever a chain is active (rules.md §9.2).
+	if (state.options.stockSale && active.length > 0) {
+		return true;
+	}
 	const cashKnown = cashIsPublic(state.options);
 	return activeChains(state.board).some(
 		(chain) => state.bank[chain] > 0 && (!cashKnown || sharePrice(chain, chainSize(state.board, chain)) <= seat.cash)
