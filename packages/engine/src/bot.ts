@@ -15,6 +15,9 @@ import { HIDDEN } from "./view.js";
  * scored by a one-step model of every seat's worth: cash, shares at prices that include growth the
  * bot's own tiles make likely, and the bonuses current holdings would pay, weighted by how settled
  * each majority is. The bot plays to lead its opponents, using the game's own scoring groups.
+ * A few house habits sit on top: purchases that take a majority or reach a bonus place come first,
+ * no chain is bought past 13 shares, mergers that mostly pay rivals are avoided, and swaps and
+ * two-for-one trades are made only when they pay.
  */
 
 interface Model {
@@ -103,6 +106,10 @@ function foldLog(view: GameState): { cash: number[]; shares: Shares[] } {
 				shares[entry.seat]![entry.from] -= entry.count;
 				shares[entry.seat]![entry.to] += entry.count;
 				cash[entry.seat]! -= entry.cost;
+				break;
+			case "soldStock":
+				shares[entry.seat]![entry.chain] -= entry.count;
+				cash[entry.seat]! += entry.proceeds;
 				break;
 			case "bought":
 				for (const chain of CHAIN_IDS) {
@@ -198,6 +205,51 @@ function score(ctx: Context, model: Model, realize?: number): number {
 	return mine - 0.5 * best - 0.5 * mean + liquidity;
 }
 
+/** Thirteen of a chain's 25 shares guarantee its majority, so the bot never buys beyond that. */
+const SHARE_CAP = 13;
+
+/**
+ * The seat's place among the chain's shareholders, counting only rival groups: 2 when it holds
+ * the majority alone, 1 when it would share a bonus (tied first, second or tied second), else 0.
+ */
+function standing(ctx: Context, model: Model, chain: ChainId, seat: number): number {
+	const held = model.shares[seat]![chain];
+	if (held <= 0) {
+		return 0;
+	}
+	const friends = ctx.groups.find((group) => group.includes(seat)) ?? [seat];
+	const rivals = model.shares
+		.flatMap((shares, other) => (friends.includes(other) ? [] : [shares[chain]]))
+		.sort((a, b) => b - a);
+	const [top = 0, next = 0] = rivals;
+	return held > top ? 2 : held >= next ? 1 : 0;
+}
+
+/**
+ * How far `next` lifts the seat in a chain's standings: 2 for taking the majority (from second or
+ * from nothing), 1 for moving into a paying place, 0 otherwise. Chains in `chains` only.
+ */
+function climb(ctx: Context, before: Model, next: Model, seat: number, chains: readonly ChainId[]): number {
+	let best = 0;
+	for (const chain of chains) {
+		const was = standing(ctx, before, chain, seat);
+		const now = standing(ctx, next, chain, seat);
+		best = Math.max(best, now === 2 && was < 2 ? 2 : now === 1 && was === 0 ? 1 : 0);
+	}
+	return best;
+}
+
+/** True when a merger would raise the best rival group's worth by more than the bot's own. */
+function helpsRivals(ctx: Context, before: Model, after: Model): boolean {
+	const was = worth(ctx, before);
+	const now = worth(ctx, after);
+	const gain = (group: number[]) => groupValue(ctx, now, group) - groupValue(ctx, was, group);
+	const own = ctx.groups.filter((group) => group.some((seat) => ctx.mine.includes(seat)));
+	const mine = Math.max(...own.map(gain));
+	const rivals = ctx.groups.filter((group) => !own.includes(group)).map(gain);
+	return rivals.length > 0 && Math.max(...rivals) > mine;
+}
+
 /** Pays a chain's bonuses and sells every holder's shares at its size, as a merger does. */
 function settle(model: Model, chain: ChainId, size: number): void {
 	const holdings = model.shares.map((s) => s[chain]);
@@ -256,15 +308,24 @@ function placeValue(ctx: Context, model: Model, tile: Tile, seat: number): numbe
 		}
 		case "found":
 			return bestFounding(ctx, model, added, seat).value;
-		case "merge": {
-			const largest = Math.max(...effect.chains.map((chain) => model.size[chain]));
-			return Math.max(
-				...effect.chains
-					.filter((chain) => model.size[chain] === largest)
-					.map((survivor) => score(ctx, afterMerger(model, effect.chains, survivor, added)))
-			);
-		}
+		case "merge":
+			return score(ctx, mergeResult(ctx, model, tile)!);
 	}
+}
+
+/** The board after a merging tile, with the survivor the bot would pick; undefined if it doesn't merge. */
+function mergeResult(ctx: Context, model: Model, tile: Tile): Model | undefined {
+	const board = ctx.view.board;
+	const effect = placementEffect(board, tile);
+	if (effect.kind !== "merge") {
+		return undefined;
+	}
+	const added = connectedLoose(board, tile).length;
+	const largest = Math.max(...effect.chains.map((chain) => model.size[chain]));
+	const results = effect.chains
+		.filter((chain) => model.size[chain] === largest)
+		.map((survivor) => afterMerger(model, effect.chains, survivor, added));
+	return best(results, (result) => score(ctx, result));
 }
 
 function best<T>(options: T[], value: (option: T) => number): T | undefined {
@@ -305,7 +366,12 @@ export function botMove(view: GameState, player: number): Move {
 			if (places.length === 0) {
 				return of("pass")[0] ?? moves[0]!;
 			}
-			return best(places, (move) => placeValue(ctx, model, parseTile(move.tile)!, seat))!;
+			// A merger that mostly pays rivals is played only when every tile would trigger one.
+			const fair = places.filter((move) => {
+				const result = mergeResult(ctx, model, parseTile(move.tile)!);
+				return !result || !helpsRivals(ctx, model, result);
+			});
+			return best(fair.length ? fair : places, (move) => placeValue(ctx, model, parseTile(move.tile)!, seat))!;
 		}
 		case "found": {
 			const size = connectedLoose(view.board, view.pendingTile!).length;
@@ -327,37 +393,69 @@ export function botMove(view: GameState, player: number): Move {
 			const survivor = m.survivor!;
 			const salePrice = price(chain, m.sizes[chain]!);
 			const keep = 0.25 * salePrice * (1 - ctx.progress);
-			return best(of("dispose"), (move) => {
+			const disposed = (move: Extract<Move, { type: "dispose" }>) => {
 				const next = copy(model);
-				const held = next.shares[seat]![chain];
 				next.shares[seat]![chain] = 0;
 				next.cash[seat]! += move.sell * salePrice;
 				next.shares[seat]![survivor] += move.trade / 2;
-				return score(ctx, next) + (held - move.sell - move.trade) * keep;
+				return next;
+			};
+			// Trading two for one pays when a survivor share is worth more than the two sold, or when
+			// the extra survivor shares lift the bot into a bonus place; otherwise it sells.
+			const tradeWorth = price(survivor, model.size[survivor]) > 2 * salePrice;
+			const trades = of("dispose").filter(
+				(move) => move.trade === 0 || tradeWorth || climb(ctx, model, disposed(move), seat, [survivor]) > 0
+			);
+			return best(trades, (move) => {
+				const held = model.shares[seat]![chain];
+				return score(ctx, disposed(move)) + (held - move.sell - move.trade) * keep;
 			})!;
 		}
 		case "buy": {
-			const current = score(ctx, model);
-			const swap = best(of("swap"), (move) => swapValue(ctx, model, move));
-			if (swap && swapValue(ctx, model, swap) > current + 50) {
-				return swap;
-			}
-			return best(of("buy"), (move) => {
+			const bought = (shares: Partial<Shares>) => {
 				const next = copy(model);
 				for (const chain of CHAIN_IDS) {
-					const count = move.shares[chain] ?? 0;
+					const count = shares[chain] ?? 0;
 					next.shares[seat]![chain] += count;
 					next.cash[seat]! -= count * price(chain, chainSize(view.board, chain));
 				}
-				return score(ctx, next);
-			})!;
+				return next;
+			};
+			const capped = (next: Model) =>
+				CHAIN_IDS.every((chain) => next.shares[seat]![chain] <= Math.max(SHARE_CAP, model.shares[seat]![chain]));
+			const chains = activeChains(view.board);
+			const swap = best(
+				of("swap").filter((move) => {
+					const next = swapped(ctx, model, move);
+					return (
+						capped(next) && climb(ctx, model, next, seat, [move.to]) > 0 && standing(ctx, model, move.from, seat) === 0
+					);
+				}),
+				(move) => score(ctx, swapped(ctx, model, move))
+			);
+			// Swaps only move shares that earn no bonus into a chain where they climb the standings,
+			// and only when clearly better than not swapping.
+			if (swap && score(ctx, swapped(ctx, model, swap)) > score(ctx, model) + 250) {
+				return swap;
+			}
+			// Purchases taking the majority come first, then those reaching a paying place, then value.
+			const buys = of("buy")
+				.map((move) => ({ move, next: bought(move.shares) }))
+				.filter(({ next }) => capped(next));
+			const tier = (next: Model) => climb(ctx, model, next, seat, chains);
+			const top = Math.max(0, ...buys.map(({ next }) => tier(next)));
+			const pick = best(
+				buys.filter(({ next }) => tier(next) === top),
+				({ next }) => score(ctx, next)
+			);
+			return pick?.move ?? { type: "buy", shares: {} };
 		}
 		default:
 			return moves[0]!;
 	}
 }
 
-function swapValue(ctx: Context, model: Model, move: Extract<Move, { type: "swap" }>): number {
+function swapped(ctx: Context, model: Model, move: Extract<Move, { type: "swap" }>): Model {
 	const next = copy(model);
 	const seat = ctx.view.activeSeat;
 	const board = ctx.view.board;
@@ -365,5 +463,5 @@ function swapValue(ctx: Context, model: Model, move: Extract<Move, { type: "swap
 	next.shares[seat]![move.to] += move.count;
 	next.cash[seat]! -=
 		move.count * (price(move.to, chainSize(board, move.to)) - price(move.from, chainSize(board, move.from)));
-	return score(ctx, next);
+	return next;
 }
