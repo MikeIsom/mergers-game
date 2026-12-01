@@ -4,9 +4,10 @@
 // holdingsVisibility=cash|cashAndShareCount|public, twoPlayerMode=fourHands, teamPlay=1, autoEnd=1, endSize=31, twoTiles=1, handSize=12,
 // freeMergerOrder=1, disposalOrder=shares. For reproducible screenshots: moves=N plays N random moves,
 // merger=1 then plays on to the next merger decision, summary=1 plays to the end and opens the endgame
-// summary, bar=0 hides this toolbar.
+// summary, bar=0 hides this toolbar. Bots: bots=1,2 (player numbers) or bots=others, bot=simple for the
+// faster heuristic instead of the search bot BGS uses, botDelay=ms between bot turns (default 700).
 import * as rules from "acquire-engine";
-import { currentSeat, legalMoves, type GameState } from "acquire-engine";
+import { botMove, currentSeat, legalMoves, playBotTurn, type GameState } from "acquire-engine";
 import * as engine from "acquire-engine/wrapper.js";
 import { LOCALES } from "./lib/i18n.ts";
 import { openSummary } from "./summary/mount.ts";
@@ -54,7 +55,20 @@ for (const key of [
 	}
 }
 
-const NAMES = ["Ann", "Bo", "Cy", "Di", "Ed", "Flo"];
+const botParam = params.get("bots") ?? "";
+const bots = new Set(
+	botParam === "others"
+		? Array.from({ length: players - 1 }, (_, i) => i + 1)
+		: botParam
+				.split(",")
+				.filter((part) => part !== "")
+				.map(Number)
+				.filter((n) => Number.isInteger(n) && n >= 0 && n < players)
+);
+const botTurn = (data: GameState, player: number): GameState =>
+	params.get("bot") === "simple" ? playBotTurn(data, player, botMove) : engine.moveAI(data, player);
+const botDelay = Math.max(0, Number(params.get("botDelay") ?? 700) || 0);
+const NAMES = ["Ann", "Bo", "Cy", "Di", "Ed", "Flo"].map((name, i) => (bots.has(i) ? `${name} (bot)` : name));
 let state: GameState = engine.init(players, [], options, seed);
 NAMES.slice(0, players).forEach((name, player) => engine.setPlayerMetaData(state, player, { name }));
 let viewAs: number | undefined = Number(params.get("view") ?? 0);
@@ -72,16 +86,34 @@ if (params.has("tutorial")) {
 
 	let hotSeat = params.get("hotseat") !== "0";
 
+	let botsOn = bots.size > 0;
+	let botTimer: ReturnType<typeof setTimeout> | undefined;
+	function scheduleBot(): void {
+		clearTimeout(botTimer);
+		const acting = engine.currentPlayer(state);
+		if (!botsOn || state.ended || acting === undefined || !bots.has(acting)) {
+			return;
+		}
+		// One whole turn (or merger decision) per step, as BGS calls moveAI, so you can watch.
+		botTimer = setTimeout(() => {
+			state = botTurn(state, acting);
+			sync();
+		}, botDelay);
+	}
+
 	function sync(): void {
-		if (hotSeat && !state.ended) {
-			viewAs = engine.currentPlayer(state);
+		const acting = engine.currentPlayer(state);
+		// Hot seat follows the humans; while a bot acts, the view stays where it was.
+		if (hotSeat && !state.ended && acting !== undefined && !(botsOn && bots.has(acting))) {
+			viewAs = acting;
 			select.value = String(viewAs);
 		}
 		emitter.emit("player", { index: viewAs });
 		emitter.emit("state", engine.stripSecret(structuredClone(state), viewAs));
 		status.textContent = state.ended
 			? "Game over"
-			: `Move ${state.log.filter((e) => e.type === "move" && !e.auto).length} · acting: player ${engine.currentPlayer(state)}`;
+			: `Move ${state.log.filter((e) => e.type === "move" && !e.auto).length} · acting: ${NAMES[acting ?? 0]}`;
+		scheduleBot();
 	}
 
 	let rng = 1;
@@ -179,6 +211,19 @@ if (params.has("tutorial")) {
 		sync();
 	});
 	hot.append(hotBox, " Hot seat (view as whoever must act)");
+	const botLabel = document.createElement("label");
+	const botBox = document.createElement("input");
+	botBox.type = "checkbox";
+	botBox.checked = botsOn;
+	botBox.disabled = bots.size === 0;
+	botBox.addEventListener("change", () => {
+		botsOn = botBox.checked;
+		sync();
+	});
+	botLabel.append(
+		botBox,
+		bots.size > 0 ? ` Bots play (${[...bots].map((i) => NAMES[i]).join(", ")})` : " Bots: add bots=others to the URL"
+	);
 	// Player appearance as BGS sends it: host-resolved colours and Supporter flags in player
 	// order, plus avatars. Avatars are neutral silhouettes and the badge is served by the dev server,
 	// so the dev page needs no network. BGS requires the badge URL to be http(s).
@@ -250,7 +295,7 @@ if (params.has("tutorial")) {
 		replayLabel.textContent = "";
 		emitter.emit("replay:end");
 	});
-	bar.append(select, theme, language, hot, replayLabel, status);
+	bar.append(select, theme, language, hot, botLabel, replayLabel, status);
 
 	// For poking at positions from the browser console: window.acquireDev.load(state).
 	(window as unknown as { acquireDev: unknown }).acquireDev = {
