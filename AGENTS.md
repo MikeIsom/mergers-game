@@ -31,7 +31,8 @@ Use Node 24 and pnpm 11. Inspect the working tree before editing and preserve un
   they do not require a game rebuild, package-version bump or BGS artifact deployment.
 - Local play: `pnpm build && pnpm dev`. Use `?bundle=1` to inspect the built viewer.
   Useful parameters include `players=4`, `publicHoldings=1`, `stockSwap=3`, `locale=fr`,
-  `theme=dark`, and `tutorial=founding|mergers|scoring`.
+  `theme=dark`, `tutorial=founding|mergers|scoring`, and `bots=others` (or `bots=1,2`) for bot
+  seats; `bot=simple` swaps the search bot for the faster heuristic.
 
 ## Behavior to preserve
 

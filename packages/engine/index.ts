@@ -30,3 +30,5 @@ export {
 	type TwoTileLimit,
 } from "./src/two-tiles.js";
 export { draftCanContinue } from "./src/turn-draft.js";
+export { botMove } from "./src/bot.js";
+export { playBotTurn } from "./src/bot-turn.js";
