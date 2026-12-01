@@ -3,6 +3,8 @@ import { test } from "node:test";
 import * as wrapper from "../wrapper.js";
 import { activeChains, isSafe } from "./board.js";
 import { computeBonuses } from "./bonuses.js";
+import { botMove } from "./bot.js";
+import { playBotTurn } from "./bot-turn.js";
 import { CHAIN_IDS } from "./config.js";
 import { legalMoves } from "./legal.js";
 import { maxTrade } from "./merger.js";
@@ -20,10 +22,11 @@ import { GRIDS, gridOf, parseTile, tileLabel } from "./tiles.js";
 import type { GameState } from "./types.js";
 import { HIDDEN, viewFor } from "./view.js";
 
+/** Whole games by the heuristic bot (the search bot behind moveAI would take minutes here). */
 function playByBots(players: number, options: Record<string, unknown>, seed: string): GameState {
 	let state = wrapper.init(players, [], options, seed);
 	for (let calls = 0; calls < 3000 && !state.ended; calls++) {
-		state = wrapper.moveAI(state, wrapper.currentPlayer(state)!);
+		state = playBotTurn(state, wrapper.currentPlayer(state)!, botMove);
 	}
 	return state;
 }

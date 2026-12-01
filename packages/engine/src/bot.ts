@@ -483,3 +483,76 @@ function swapped(ctx: Context, model: Model, move: Extract<Move, { type: "swap" 
 			price(model.rules, move.from, chainSize(board, move.from)));
 	return next;
 }
+
+/**
+ * How good a position is for `player`, by the bot's own evaluation. Search passes complete
+ * (sampled) states, so every holding is known; from a player's view hidden ones are estimated.
+ */
+export function evaluate(state: GameState, player: number): number {
+	const ctx = context(state, player);
+	return score(ctx, baseModel(ctx));
+}
+
+/**
+ * Up to `limit` moves worth searching for the seat to act: the bot's own choice first, then the
+ * other legal moves by its one-step score. Announcing and swapping are offered only as its pick.
+ */
+export function candidateMoves(view: GameState, player: number, limit: number): Move[] {
+	const pick = botMove(view, player);
+	const seat = currentSeat(view)!;
+	const ctx = context(view, player);
+	const model = baseModel(ctx);
+	const value = (move: Move): number => {
+		switch (move.type) {
+			case "place":
+				return placeValue(ctx, model, parseTile(move.tile, gridOf(view.board))!, seat);
+			case "found": {
+				const next = copy(model);
+				next.size[move.chain] = connectedLoose(view.board, view.pendingTile!).length;
+				if (view.bank[move.chain] > 0 && view.options.edition !== "1962") {
+					next.shares[seat]![move.chain] += 1;
+				}
+				return score(ctx, next);
+			}
+			case "survivor": {
+				const m = merger(view);
+				const chains = CHAIN_IDS.filter((chain) => m.sizes[chain] !== undefined);
+				const sized = copy(model);
+				chains.forEach((chain) => (sized.size[chain] = m.sizes[chain]!));
+				return score(ctx, afterMerger(sized, chains, move.chain, 1));
+			}
+			case "dispose": {
+				const m = merger(view);
+				const salePrice = price(view.options, m.current!, m.sizes[m.current!]!);
+				const next = copy(model);
+				next.shares[seat]![m.current!] = 0;
+				next.cash[seat]! += move.sell * salePrice;
+				next.shares[seat]![m.survivor!] += move.trade / 2;
+				return score(ctx, next);
+			}
+			case "buy": {
+				const next = copy(model);
+				for (const chain of CHAIN_IDS) {
+					// A Lloyd's funding trade hands shares over at their current price.
+					const count = (move.shares[chain] ?? 0) - (move.give?.[chain] ?? 0);
+					next.shares[seat]![chain] += count;
+					next.cash[seat]! -= count * price(view.options, chain, chainSize(view.board, chain));
+					if (next.shares[seat]![chain] > Math.max(SHARE_CAP, model.shares[seat]![chain])) {
+						return -Infinity;
+					}
+				}
+				return score(ctx, next);
+			}
+			default:
+				return -Infinity;
+		}
+	};
+	const key = JSON.stringify(pick);
+	const others = legalMoves(view)
+		.filter((move) => JSON.stringify(move) !== key)
+		.map((move) => ({ move, v: value(move) }))
+		.filter(({ v }) => v > -Infinity)
+		.sort((a, b) => b.v - a.v)
+		.map(({ move }) => move);
+	return [pick, ...others].slice(0, limit);
+}

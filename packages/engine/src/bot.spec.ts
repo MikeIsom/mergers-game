@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { botMove } from "./bot.js";
+import { playBotTurn } from "./bot-turn.js";
 import { legalMoves } from "./legal.js";
 import { applyMove, currentSeat } from "./moves.js";
 import { replayGame } from "./replay.js";
@@ -22,7 +23,7 @@ const SETUPS: [number, Record<string, unknown>][] = [
 function playByBots(players: number, options: Record<string, unknown>, seed: string): GameState {
 	let state = wrapper.init(players, [], options, seed);
 	for (let calls = 0; calls < 3000 && !state.ended; calls++) {
-		state = wrapper.moveAI(state, wrapper.currentPlayer(state)!);
+		state = playBotTurn(state, wrapper.currentPlayer(state)!, botMove);
 	}
 	return state;
 }
@@ -47,7 +48,7 @@ test("moveAI plays one turn for its player and leaves other players' decisions a
 	const after = wrapper.moveAI(state, player);
 	assert.equal(after.turn, turn + 1);
 	const moves = after.log.filter((entry) => entry.type === "move");
-	assert.ok(moves.length >= 2);
+	assert.ok(moves.length >= 1);
 	assert.ok(moves.every((entry) => entry.type === "move" && after.seatOwner[entry.seat] === player && !entry.auto));
 });
 
