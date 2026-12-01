@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { botMove } from "./bot.js";
+import { playBotTurn } from "./bot-turn.js";
 import { legalMoves } from "./legal.js";
-import { currentSeat } from "./moves.js";
+import { applyMove, currentSeat } from "./moves.js";
 import { replayGame } from "./replay.js";
-import { checkInvariants } from "./test/helpers.js";
+import { chainAt, checkInvariants, row, scenario, type Scenario } from "./test/helpers.js";
 import type { GameState, Move } from "./types.js";
 import { viewFor } from "./view.js";
 import * as wrapper from "../wrapper.js";
@@ -22,7 +23,7 @@ const SETUPS: [number, Record<string, unknown>][] = [
 function playByBots(players: number, options: Record<string, unknown>, seed: string): GameState {
 	let state = wrapper.init(players, [], options, seed);
 	for (let calls = 0; calls < 3000 && !state.ended; calls++) {
-		state = wrapper.moveAI(state, wrapper.currentPlayer(state)!);
+		state = playBotTurn(state, wrapper.currentPlayer(state)!, botMove);
 	}
 	return state;
 }
@@ -47,7 +48,7 @@ test("moveAI plays one turn for its player and leaves other players' decisions a
 	const after = wrapper.moveAI(state, player);
 	assert.equal(after.turn, turn + 1);
 	const moves = after.log.filter((entry) => entry.type === "move");
-	assert.ok(moves.length >= 2);
+	assert.ok(moves.length >= 1);
 	assert.ok(moves.every((entry) => entry.type === "move" && after.seatOwner[entry.seat] === player && !entry.auto));
 });
 
@@ -91,4 +92,73 @@ test("the bot's decisions never depend on information its player cannot see", ()
 		}
 	}
 	assert.ok(checked > 50);
+});
+
+/** Seat 0's buy after placing a loose tile, in a position with public holdings. */
+function botBuy(spec: Scenario): Move {
+	const state = scenario({ seats: 3, hands: [["12I"]], ...spec, options: { publicHoldings: true, ...spec.options } });
+	applyMove(state, { type: "place", tile: "12I" }, 0);
+	assert.equal(state.phase, "buy");
+	return botMove(viewFor(state, 0), 0);
+}
+
+test("the bot buys to take a majority, or a bonus place, when it can", () => {
+	const board = { ...chainAt("luxor", row("A", 1, 4)), ...chainAt("continental", row("C", 1, 6)) };
+	const majority = botBuy({ board, shares: [{ luxor: 4 }, { luxor: 5, continental: 8 }, { continental: 6 }] });
+	assert.ok(majority.type === "buy" && (majority.shares.luxor ?? 0) >= 2, JSON.stringify(majority));
+	const minority = botBuy({
+		board,
+		shares: [{ luxor: 1 }, { luxor: 9, continental: 8 }, { luxor: 3, continental: 6 }],
+	});
+	assert.ok(minority.type === "buy" && (minority.shares.luxor ?? 0) >= 2, JSON.stringify(minority));
+});
+
+test("the bot never buys beyond 13 shares of a chain", () => {
+	const move = botBuy({ board: chainAt("tower", row("A", 1, 3)), shares: [{ tower: 12 }], cash: [20000] });
+	assert.ok(move.type === "buy" && (move.shares.tower ?? 0) <= 1, JSON.stringify(move));
+});
+
+test("the bot avoids a merger that mostly pays its rivals", () => {
+	const board = { ...chainAt("tower", row("A", 1, 3)), ...chainAt("luxor", row("A", 5, 9)) };
+	const tile = (shares: Scenario["shares"]) => {
+		const state = scenario({ seats: 3, board, hands: [["4A", "12I"]], shares, options: { publicHoldings: true } });
+		const move = botMove(viewFor(state, 0), 0);
+		return move.type === "place" ? move.tile : move.type;
+	};
+	assert.equal(tile([{}, { tower: 5, luxor: 3 }, { tower: 2 }]), "12I");
+	assert.equal(tile([{ tower: 5 }, { luxor: 3 }, { tower: 2 }]), "4A");
+});
+
+test("the bot swaps only shares that earn no bonus", () => {
+	const board = { ...chainAt("luxor", row("A", 1, 4)), ...chainAt("continental", row("C", 1, 6)) };
+	const options = { stockSwap: "unlimited" };
+	// Second in Luxor: it keeps that place and buys instead of swapping it away.
+	const kept = botBuy({ board, options, shares: [{ luxor: 4 }, { luxor: 5, continental: 3 }, { continental: 2 }] });
+	assert.equal(kept.type, "buy", JSON.stringify(kept));
+});
+
+test("the bot trades two for one in a merger only when it pays", () => {
+	const board = {
+		...chainAt("tower", row("A", 1, 3)),
+		...chainAt("luxor", row("A", 5, 9)),
+		...chainAt("continental", row("C", 1, 12)),
+	};
+	const dispose = (shares: Scenario["shares"]) => {
+		const state = scenario({ seats: 3, board, hands: [["4A"]], shares, options: { publicHoldings: true } });
+		applyMove(state, { type: "place", tile: "4A" }, 0);
+		assert.equal(state.phase, "dispose");
+		return botMove(viewFor(state, 0), 0);
+	};
+	// The traded Luxor shares would not reach a bonus place, so it sells.
+	assert.deepEqual(dispose([{ tower: 6 }, { luxor: 12, tower: 2 }, { luxor: 10 }]), {
+		type: "dispose",
+		sell: 6,
+		trade: 0,
+	});
+	// Trading lifts it from nothing to a share of Luxor's minority bonus.
+	assert.deepEqual(dispose([{ tower: 6 }, { luxor: 8, tower: 2 }, { luxor: 3 }]), {
+		type: "dispose",
+		sell: 0,
+		trade: 6,
+	});
 });
