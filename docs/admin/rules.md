@@ -161,7 +161,7 @@ Because replaying the game would show the full history, replay is only available
 
 ## Game options
 
-- **Rules:** classic, Lloyd's, 2016 or 1962 (see Rule editions).
+- **Rules:** 1976 (default), Lloyd's, 2016 or 1962 (see Rule editions).
 - **Board size:** classic 12×9; small 10×8 (safe at 9 tiles, ends at 31) for quicker games; or large 14×10 (safe at 13, ends at 50) for five or six players. The 2016 edition always uses its own 10×10 board.
 - **Limited game log:** the log shows only the current turn and the round before it, until the game ends (see above).
 - **Two tiles per turn:** two tiles placed every turn (see above).
@@ -181,7 +181,7 @@ Options that don't fit the number of players are ignored, and the log says so.
 
 ## Rule editions
 
-The **Rules** setting picks the classic game or one of three published variants. Each
+The **Rules** setting picks the 1976 rules (the default, described above) or one of three published variants. Each
 changes only what is listed here.
 
 ### Lloyd's rules

@@ -438,7 +438,7 @@ switches on one engine, not as separate code paths. Defaults reproduce the stand
 | `freeMergerOrder` | true / false | false | The mergermaker chooses the order in which all defunct chains are resolved, regardless of size (house rule). See §7.2. |
 | `disposalOrder` | `turn` / `shares` | `turn` | `shares`: merger stock decisions go largest holding first, ties clockwise from the mergermaker (house rule). See §7.2. |
 | `endSize` | 41 / 31 | 41 | The chain size that triggers the end condition in §11.1. Setting 31 gives a shorter game (house rule). Does not change the safe size (11) or the price table. Only applies to the classic board; other boards use their own end size. |
-| `edition` | `classic` / `lloyds` / `2016` / `1962` | `classic` | The rule edition (§17). Normalized options omit it for classic. |
+| `edition` | `classic` / `lloyds` / `2016` / `1962` | `classic` | The rule edition (§17). `classic` is the 1976 rules this document describes, labelled "1976 (default)" in setup. Normalized options omit it for classic. |
 | `boardSize` | `classic` / `small` / `large` | `classic` | Board shape (house rule): classic 12×9 (108 tiles, safe at 11, ends at 41), small 10×8 (80 tiles, safe at 9, ends at 31) or large 14×10 (140 tiles, safe at 13, ends at 50). Prices are unchanged. Ignored by the 2016 edition, which has its own 10×10 board. Normalized options omit it for classic. |
 
 **[DECISION]** Invalid combinations are never rejected. An option that does not apply to
