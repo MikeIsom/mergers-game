@@ -189,6 +189,13 @@ export function describeEntry(
 						? t("swap.even")
 						: t(entry.cost > 0 ? "swap.pay" : "swap.receive", { amount: money(Math.abs(entry.cost)) }),
 			});
+		case "soldStock":
+			return t("log.soldStock", {
+				name: seat(entry.seat),
+				count: entry.count,
+				chain: chain(entry.chain),
+				cash: money(entry.proceeds),
+			});
 		case "bought": {
 			const bought = Object.entries(entry.shares).map(([id, n]) => `${n} ${chain(id as ChainId)}`);
 			return bought.length > 0

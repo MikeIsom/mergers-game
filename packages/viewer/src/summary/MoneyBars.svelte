@@ -17,6 +17,7 @@
 		{ key: "merger", label: "summary.src.merger" },
 		{ key: "end", label: "summary.src.end" },
 		{ key: "swap", label: "summary.src.swap" },
+		{ key: "sale", label: "summary.src.sale" },
 		{ key: "buys", label: "summary.src.buys" },
 	] as const;
 	type Key = (typeof SOURCES)[number]["key"];
@@ -29,6 +30,7 @@
 			{ key: "merger", amount: s.mergerSales },
 			{ key: "end", amount: sum(s.finalSales) },
 			{ key: "swap", amount: s.swapNet },
+			{ key: "sale", amount: s.turnSales },
 			{ key: "buys", amount: -s.buys },
 		];
 	}
@@ -47,7 +49,7 @@
 
 <div class="money" role="figure" aria-label={t("summary.moneyAria")}>
 	<ul class="legend">
-		{#each SOURCES as source (source.key)}
+		{#each SOURCES.filter((source) => source.key !== "sale" || game.options.stockSale) as source (source.key)}
 			<li><span class="swatch src-{source.key}"></span>{t(source.label)}</li>
 		{/each}
 	</ul>
@@ -106,6 +108,7 @@
 		--src-merger: #1baf7a;
 		--src-end: #eda100;
 		--src-swap: #e87ba4;
+		--src-sale: #a0703e;
 		--src-buys: #6250d6;
 	}
 	:global(.acquire[data-theme="dark"]) .money {
@@ -115,6 +118,7 @@
 		--src-merger: #199e70;
 		--src-end: #c98500;
 		--src-swap: #d55181;
+		--src-sale: #b98450;
 		--src-buys: #9085e9;
 	}
 	.legend {
@@ -192,6 +196,9 @@
 	}
 	.src-swap {
 		background: var(--src-swap);
+	}
+	.src-sale {
+		background: var(--src-sale);
 	}
 	.src-buys {
 		background: var(--src-buys);

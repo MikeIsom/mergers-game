@@ -175,6 +175,7 @@
 									<th class="num">{t("summary.src.merger")}</th>
 									<th class="num">{t("summary.src.end")}</th>
 									<th class="num">{t("summary.src.swap")}</th>
+									{#if game.options.stockSale}<th class="num">{t("summary.src.sale")}</th>{/if}
 									<th class="num">{t("summary.src.buys")}</th>
 									<th class="num">{t("summary.finalCash")}</th>
 								</tr>
@@ -190,6 +191,7 @@
 										<td class="num">{money(s.mergerSales)}</td>
 										<td class="num">{money(sum(s.finalSales))}</td>
 										<td class="num">{money(s.swapNet)}</td>
+										{#if game.options.stockSale}<td class="num">{money(s.turnSales)}</td>{/if}
 										<td class="num">−{money(s.buys)}</td>
 										<td class="num"><strong>{money(s.final)}</strong></td>
 									</tr>

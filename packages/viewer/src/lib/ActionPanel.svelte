@@ -14,6 +14,7 @@
 	import ChainMark from "./ChainMark.svelte";
 	import HoldingChange from "./HoldingChange.svelte";
 	import PlaceConfirm from "./PlaceConfirm.svelte";
+	import StockSale from "./StockSale.svelte";
 	import StockSwap from "./StockSwap.svelte";
 	import TurnSummary from "./TurnSummary.svelte";
 	import UndoButton from "./UndoButton.svelte";
@@ -36,6 +37,7 @@
 	// Choices being built up before they are sent; reset whenever a new state arrives.
 	let confirmAnnounce = $state(false);
 	let swapOpen = $state(false);
+	let saleOpen = $state(false);
 	let order = $state<ChainId[]>([]);
 	let survivor = $state<ChainId | undefined>();
 	let sell = $state(0);
@@ -396,6 +398,7 @@
 			</div>
 		{:else if game.phase === "buy"}
 			{#if game.options.stockSwap}<StockSwap {store} bind:open={swapOpen} />{/if}
+			{#if game.options.stockSale}<StockSale {store} bind:open={saleOpen} />{/if}
 			<p>{t("buy.prompt", { limit: buyLimit })}</p>
 			{#if buyable.length > 0}
 				<table class="buy">

@@ -45,6 +45,8 @@ export function moveEffect(state: GameState, move: Move): Effect | undefined {
 				cash: -stockSwapCost(state, move.from, move.to, move.count),
 				shares: { [move.from]: -move.count, [move.to]: move.count },
 			};
+		case "sell":
+			return { cash: move.count * price(move.chain), shares: { [move.chain]: -move.count } };
 		case "dispose": {
 			const merger = state.merger!;
 			const defunct = merger.current!;
@@ -107,6 +109,14 @@ function pendingEntry(state: GameState, move: Move, seat: number): LogEntry | un
 				to: move.to,
 				count: move.count,
 				cost: stockSwapCost(state, move.from, move.to, move.count),
+			};
+		case "sell":
+			return {
+				type: "soldStock",
+				seat,
+				chain: move.chain,
+				count: move.count,
+				proceeds: moveEffect(state, move)?.cash ?? 0,
 			};
 		case "dispose": {
 			const merger = state.merger!;

@@ -38,6 +38,8 @@ export interface SeatSummary {
 	mergerSales: number;
 	finalSales: PerChain;
 	swapNet: number;
+	/** Shares sold back to the bank on a player's own turn (stockSale). */
+	turnSales: number;
 	buys: number;
 	/** Value of founders' free shares when received (already counted in sales). */
 	founderShareValue: number;
@@ -125,6 +127,7 @@ export function summarize(state: GameState): GameSummary {
 		mergerSales: 0,
 		finalSales: perChain(),
 		swapNet: 0,
+		turnSales: 0,
 		buys: 0,
 		founderShareValue: 0,
 		stock: Object.fromEntries(
@@ -334,6 +337,14 @@ export function summarize(state: GameState): GameSummary {
 				s.stock[entry.to].swappedIn += entry.count;
 				setShares(entry.seat, entry.from, shares[entry.seat]![entry.from] - entry.count);
 				setShares(entry.seat, entry.to, shares[entry.seat]![entry.to] + entry.count);
+				break;
+			}
+			case "soldStock": {
+				const s = seats[entry.seat]!;
+				s.turnSales += entry.proceeds;
+				cash[entry.seat]! += entry.proceeds;
+				s.stock[entry.chain].sold += entry.count;
+				setShares(entry.seat, entry.chain, shares[entry.seat]![entry.chain] - entry.count);
 				break;
 			}
 			case "bought":
