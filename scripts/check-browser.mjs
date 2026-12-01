@@ -113,12 +113,12 @@ try {
 			limit
 		);
 		await page.evaluate((state) => {
-			const { parseTile, allTiles } = window.acquireDev.rules;
+			const { parseTile, allTiles, GRIDS } = window.acquireDev.rules;
 			state.options = { ...window.acquireDev.state.options };
-			state.board[parseTile("1E")] = "continental";
-			state.board[parseTile("2E")] = "continental";
+			state.board[parseTile("1E", GRIDS.classic)] = "continental";
+			state.board[parseTile("2E", GRIDS.classic)] = "continental";
 			const held = new Set(state.seats.flatMap((seat) => seat.hand));
-			state.pool = allTiles().filter((tile) => state.board[tile] === null && !held.has(tile));
+			state.pool = allTiles(GRIDS.classic).filter((tile) => state.board[tile] === null && !held.has(tile));
 			state.phase = "buy";
 			state.placedThisTurn = true;
 			window.acquireDev.load(state);
@@ -172,14 +172,16 @@ try {
 		await page.setViewportSize({ width, height: 900 });
 		await open("players=3&hotseat=0&view=0&twoTiles=1&limitedLog=1");
 		await page.evaluate((state) => {
-			const { parseTile, allTiles } = window.acquireDev.rules;
+			const { parseTile, allTiles, GRIDS } = window.acquireDev.rules;
 			state.options.twoTiles = true;
 			state.options.twoTilesRelaxed = true;
 			state.options.limitedLog = true;
-			state.board[parseTile("1C")] = "loose";
-			state.seats[0].hand = ["2A", "3A", "2C", "5E", "7E", "9E", "7G", "9G"].map(parseTile);
+			state.board[parseTile("1C", GRIDS.classic)] = "loose";
+			state.seats[0].hand = ["2A", "3A", "2C", "5E", "7E", "9E", "7G", "9G"].map((label) =>
+				parseTile(label, GRIDS.classic)
+			);
 			const held = new Set(state.seats.flatMap((seat) => seat.hand));
-			state.pool = allTiles().filter((tile) => state.board[tile] === null && !held.has(tile));
+			state.pool = allTiles(GRIDS.classic).filter((tile) => state.board[tile] === null && !held.has(tile));
 			window.acquireDev.load(state);
 		}, preparedPosition("founding"));
 		await settle();
@@ -298,17 +300,17 @@ try {
 		await page.setViewportSize({ width, height: 900 });
 		await open("players=3&hotseat=0&view=0&theme=dark&stockSwap=3");
 		await page.evaluate((state) => {
-			const { parseTile, allTiles, CHAIN_IDS } = window.acquireDev.rules;
+			const { parseTile, allTiles, CHAIN_IDS, GRIDS } = window.acquireDev.rules;
 			state.options.stockSwap = 3;
 			state.board.fill(null);
 			for (const label of ["1A", "2A", "3A"]) {
-				state.board[parseTile(label)] = "tower";
+				state.board[parseTile(label, GRIDS.classic)] = "tower";
 			}
 			for (const label of ["1E", "2E", "3E", "4E", "5E"]) {
-				state.board[parseTile(label)] = "continental";
+				state.board[parseTile(label, GRIDS.classic)] = "continental";
 			}
 			state.seats.forEach((seat, index) => {
-				seat.hand = [parseTile(`${9 + index}I`)];
+				seat.hand = [parseTile(`${9 + index}I`, GRIDS.classic)];
 				for (const chain of CHAIN_IDS) {
 					seat.shares[chain] = 0;
 				}
@@ -319,7 +321,7 @@ try {
 				state.bank[chain] = 25 - state.seats.reduce((sum, seat) => sum + seat.shares[chain], 0);
 			}
 			const used = new Set(state.seats.flatMap((seat) => seat.hand));
-			state.pool = allTiles().filter((tile) => state.board[tile] === null && !used.has(tile));
+			state.pool = allTiles(GRIDS.classic).filter((tile) => state.board[tile] === null && !used.has(tile));
 			state.phase = "buy";
 			state.placedThisTurn = true;
 			window.acquireDev.load(state);
@@ -460,17 +462,17 @@ try {
 		await page.setViewportSize({ width, height: 900 });
 		await open("players=3&theme=dark");
 		await page.evaluate((state) => {
-			const { parseTile, allTiles, CHAIN_IDS, applyMove } = window.acquireDev.rules;
+			const { parseTile, allTiles, CHAIN_IDS, applyMove, GRIDS } = window.acquireDev.rules;
 			state.board.fill(null);
 			for (const label of ["1A", "2A", "3A"]) {
-				state.board[parseTile(label)] = "festival";
+				state.board[parseTile(label, GRIDS.classic)] = "festival";
 			}
 			for (const label of ["5A", "6A", "7A"]) {
-				state.board[parseTile(label)] = "imperial";
+				state.board[parseTile(label, GRIDS.classic)] = "imperial";
 			}
 			state.seats[0].shares.festival = 7;
 			const held = new Set(state.seats.flatMap((seat) => seat.hand));
-			state.pool = allTiles().filter((tile) => state.board[tile] === null && !held.has(tile));
+			state.pool = allTiles(GRIDS.classic).filter((tile) => state.board[tile] === null && !held.has(tile));
 			for (const chain of CHAIN_IDS) {
 				state.bank[chain] = 25 - state.seats.reduce((sum, seat) => sum + seat.shares[chain], 0);
 			}
@@ -523,16 +525,16 @@ try {
 		await open("players=3&theme=dark");
 		await page.evaluate(
 			({ state, kind, stock }) => {
-				const { allTiles, parseTile, CHAIN_IDS, applyMove } = window.acquireDev.rules;
+				const { allTiles, parseTile, CHAIN_IDS, applyMove, GRIDS } = window.acquireDev.rules;
 				if (kind === "loss") {
 					state.board.fill(null);
 					for (let col = 1; col <= 5; col++) {
-						state.board[parseTile(`${col}A`)] = "tower";
+						state.board[parseTile(`${col}A`, GRIDS.classic)] = "tower";
 					}
 					for (let col = 7; col <= 10; col++) {
-						state.board[parseTile(`${col}A`)] = "festival";
+						state.board[parseTile(`${col}A`, GRIDS.classic)] = "festival";
 					}
-					state.seats[0].hand = [parseTile("6A")];
+					state.seats[0].hand = [parseTile("6A", GRIDS.classic)];
 				}
 				for (const seat of state.seats) {
 					for (const chain of CHAIN_IDS) {
@@ -542,7 +544,7 @@ try {
 				state.seats[0].shares[kind === "loss" ? "festival" : "luxor"] = 7;
 				state.seats[1].shares.tower = 25 - stock;
 				const held = new Set(state.seats.flatMap((seat) => seat.hand));
-				state.pool = allTiles().filter((tile) => state.board[tile] === null && !held.has(tile));
+				state.pool = allTiles(GRIDS.classic).filter((tile) => state.board[tile] === null && !held.has(tile));
 				for (const chain of CHAIN_IDS) {
 					state.bank[chain] = 25 - state.seats.reduce((sum, seat) => sum + seat.shares[chain], 0);
 				}
@@ -597,9 +599,9 @@ try {
 		await page.setViewportSize({ width, height: 900 });
 		await open("players=3&theme=dark");
 		await page.evaluate((state) => {
-			const { parseTile, allTiles } = window.acquireDev.rules;
+			const { parseTile, allTiles, GRIDS } = window.acquireDev.rules;
 			state.board.fill(null);
-			const fill = (chain, labels) => labels.forEach((label) => (state.board[parseTile(label)] = chain));
+			const fill = (chain, labels) => labels.forEach((label) => (state.board[parseTile(label, GRIDS.classic)] = chain));
 			fill("tower", [...Array.from({ length: 9 }, (_, i) => `${i + 1}C`), "4B", "5B"]);
 			fill(
 				"luxor",
@@ -611,8 +613,10 @@ try {
 			fill("imperial", ["10G", "11G"]);
 			fill("continental", ["1I", "2I"]);
 			fill("loose", ["12H"]);
-			state.seats[0].hand = ["2B", "3B", "5D", "6I", "10D", "12I"].map(parseTile);
-			const remaining = allTiles().filter((tile) => state.board[tile] === null && !state.seats[0].hand.includes(tile));
+			state.seats[0].hand = ["2B", "3B", "5D", "6I", "10D", "12I"].map((label) => parseTile(label, GRIDS.classic));
+			const remaining = allTiles(GRIDS.classic).filter(
+				(tile) => state.board[tile] === null && !state.seats[0].hand.includes(tile)
+			);
 			for (const seat of state.seats.slice(1)) {
 				seat.hand = remaining.splice(0, 6);
 			}
@@ -666,11 +670,11 @@ try {
 
 	await open("players=3&hotseat=0&view=0&theme=dark");
 	await page.evaluate((state) => {
-		const { allTiles, parseTile } = window.acquireDev.rules;
-		state.board[parseTile("11A")] = null;
-		state.seats[0].hand = [parseTile("11A")];
+		const { allTiles, parseTile, GRIDS } = window.acquireDev.rules;
+		state.board[parseTile("11A", GRIDS.classic)] = null;
+		state.seats[0].hand = [parseTile("11A", GRIDS.classic)];
 		const held = new Set(state.seats.flatMap((seat) => seat.hand));
-		state.pool = allTiles().filter((tile) => state.board[tile] === null && !held.has(tile));
+		state.pool = allTiles(GRIDS.classic).filter((tile) => state.board[tile] === null && !held.has(tile));
 		window.acquireDev.load(state);
 	}, preparedPosition("scoring"));
 	await settle();
@@ -764,7 +768,9 @@ try {
 				: state.seats
 						.flatMap((seat, index) =>
 							state.seatOwner[index] === player
-								? seat.hand.filter((tile) => tile !== dev.rules.HIDDEN).map(dev.rules.tileLabel)
+								? seat.hand
+										.filter((tile) => tile !== dev.rules.HIDDEN)
+										.map((tile) => dev.rules.tileLabel(tile, dev.rules.gridOf(state.board)))
 								: []
 						)
 						.sort();

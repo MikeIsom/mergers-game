@@ -19,7 +19,15 @@
 	import TurnSummary from "./TurnSummary.svelte";
 	import UndoButton from "./UndoButton.svelte";
 	import { mergerPreview } from "./mergerPreview";
-	import { adjustShares, canBuy, canDispose, disposalPresets, nextDefunctChoices, ofType } from "./decisions";
+	import {
+		adjustShares,
+		canBuy,
+		canDispose,
+		disposalPresets,
+		fundingTrades,
+		nextDefunctChoices,
+		ofType,
+	} from "./decisions";
 	import { chainName } from "./format";
 	import type { ViewerStore } from "./store.svelte";
 	import { holdingsAfter, moveEffect } from "./turn-summary";
@@ -65,7 +73,7 @@
 	const disposing = $derived(game.phase === "dispose" && m ? m.current! : undefined);
 	const held = $derived(disposing && seat !== undefined ? game.seats[seat]!.shares[disposing] : 0);
 	const afterMerger = $derived(mergerPreview(game));
-	const sellPrice = $derived(disposing ? sharePrice(disposing, m!.sizes[disposing]!) : 0);
+	const sellPrice = $derived(disposing ? sharePrice(game.options, disposing, m!.sizes[disposing]!) : 0);
 	const presets = $derived(disposalPresets(moves));
 	const maxTrade = $derived(presets.trade?.trade ?? 0);
 	const tradeValue = $derived((maxTrade / 2) * (afterMerger?.price ?? 0) - maxTrade * sellPrice);
@@ -114,10 +122,21 @@
 
 	const buyable = $derived(activeChains(game.board));
 	const buyLimit = $derived(sharePurchaseLimit(game.options));
-	const price = (chain: ChainId) => sharePrice(chain, chainSize(game.board, chain));
+	const price = (chain: ChainId) => sharePrice(game.options, chain, chainSize(game.board, chain));
 	const cost = $derived(Object.entries(shares).reduce((sum, [chain, n]) => sum + n * price(chain as ChainId), 0));
 	const total = $derived(Object.values(shares).reduce((sum, n) => sum + n, 0));
 	const cash = $derived(seat === undefined ? 0 : game.seats[seat]!.cash);
+	// rules.md §17.1: a Lloyd's player short of cash may pay with one chain's shares.
+	const trades = $derived(cost > cash ? fundingTrades(moves, shares) : []);
+	let giveChain = $state<ChainId | undefined>();
+	const funding = $derived(trades.find((move) => move.give![giveChain!]) ?? trades[0]);
+	const given = $derived.by(() => {
+		const [chain, count] = (funding ? Object.entries(funding.give!)[0] : undefined) ?? [];
+		return chain ? { chain: chain as ChainId, count: count!, value: count! * price(chain as ChainId) } : undefined;
+	});
+	// Lloyd's shows the bank's stock only up to the purchase limit.
+	const bankShown = (chain: ChainId) =>
+		game.options.edition === "lloyds" && game.bank[chain] >= buyLimit ? `${buyLimit}+` : `${game.bank[chain]}`;
 	/** Why one more share of `chain` cannot be added, beyond the shared purchase limit. */
 	function buyBlocked(chain: ChainId): string | undefined {
 		if (total >= buyLimit || canBuy(moves, adjustShares(shares, chain, 1))) {
@@ -431,7 +450,7 @@
 									{#if why}<small class="why">{why}</small>{/if}
 								</td>
 								<td class="num">{money(price(chain))}</td>
-								<td class="num">{game.bank[chain]}</td>
+								<td class="num">{bankShown(chain)}</td>
 								<td class="num stepper">
 									<button
 										type="button"
@@ -454,17 +473,43 @@
 					</tbody>
 				</table>
 			{/if}
+			{#if trades.length > 0}
+				<fieldset class="trade">
+					<legend>{t("trade.title")}</legend>
+					<p class="note">{t("trade.note")}</p>
+					{#each trades as option (Object.keys(option.give!)[0])}
+						{@const [chain, count] = Object.entries(option.give!)[0]!}
+						<label
+							><input
+								type="radio"
+								name="trade"
+								checked={option === funding}
+								onchange={() => (giveChain = chain as ChainId)}
+							/>
+							{t("trade.option", {
+								count: count!,
+								chain: chainName(chain as ChainId),
+								value: money(count! * price(chain as ChainId)),
+							})}</label
+						>
+					{/each}
+				</fieldset>
+			{/if}
 			<p class="total">
 				{t("buy.total", {
 					count: total,
 					limit: buyLimit,
 					cost: money(cost),
-					cash: money(cash - cost),
+					cash: money(cash - cost + (given?.value ?? 0)),
 				})}
 				{#if total >= buyLimit}<small class="why">{t("buy.limitReached", { limit: buyLimit })}</small>{/if}
 			</p>
-			<button type="button" class="actionable primary" onclick={() => store.send({ type: "buy", shares })}>
-				{total === 0 ? t("buy.nothing") : t("buy.confirm", { cost: money(cost) })}
+			<button type="button" class="actionable primary" onclick={() => store.send(funding ?? { type: "buy", shares })}>
+				{total === 0
+					? t("buy.nothing")
+					: given
+						? t("trade.confirm", { count: given.count, chain: chainName(given.chain), cost: money(cost) })
+						: t("buy.confirm", { cost: money(cost) })}
 			</button>
 		{/if}
 	</section>
@@ -674,6 +719,27 @@
 	.stepper .value {
 		display: inline-block;
 		width: 24px;
+	}
+	.trade {
+		display: grid;
+		gap: 6px;
+		margin: 8px 0;
+		border: 1px solid var(--ink-muted);
+		padding: 8px 10px;
+	}
+	.trade legend {
+		font-weight: 600;
+	}
+	.trade .note {
+		margin: 0;
+		color: var(--ink-muted);
+		font-size: 13px;
+	}
+	.trade label {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 44px;
 	}
 	.total {
 		font-variant-numeric: tabular-nums;

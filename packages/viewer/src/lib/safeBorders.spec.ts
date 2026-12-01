@@ -1,15 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseTile, TILE_COUNT, type Cell } from "acquire-engine";
+import { GRIDS, parseTile, type Cell } from "acquire-engine";
+
+const TILE_COUNT = 108;
 import { safeBorders } from "./safeBorders.ts";
 
 test("safe borders appear at 11 tiles, omit interior seams, and disappear when a position is restored", () => {
 	const board: Cell[] = Array(TILE_COUNT).fill(null);
 	for (let column = 1; column <= 10; column++) {
-		board[parseTile(`${column}A`)!] = "tower";
+		board[parseTile(`${column}A`, GRIDS.classic)!] = "tower";
 	}
 	assert.deepEqual(safeBorders(board), []);
-	board[parseTile("11A")!] = "tower";
+	board[parseTile("11A", GRIDS.classic)!] = "tower";
 	const [outline] = safeBorders(board);
 	assert.equal(outline!.chain, "tower");
 	assert.equal(outline!.path.split(" ").length, 24, "an 11 × 1 footprint has 24 exterior unit edges");
@@ -17,7 +19,7 @@ test("safe borders appear at 11 tiles, omit interior seams, and disappear when a
 		outline!.path.split(" ").filter((edge) => edge.endsWith("v1")),
 		["M0,0v1", "M11,0v1"]
 	);
-	board[parseTile("11A")!] = null;
+	board[parseTile("11A", GRIDS.classic)!] = null;
 	assert.deepEqual(safeBorders(board), []);
 });
 
@@ -30,7 +32,7 @@ test("safe borders follow concave edges and enclosed gaps at the bottom-right bo
 			}
 		}
 	}
-	board[parseTile("1A")!] = "luxor";
+	board[parseTile("1A", GRIDS.classic)!] = "luxor";
 	const borders = safeBorders(board);
 	assert.equal(borders.length, 1);
 	const edges = borders[0]!.path.split(" ");

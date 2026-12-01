@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { handSize, HIDDEN, parseTile, sortTiles, tileLabel, tileLegality, type Tile } from "acquire-engine";
+	import { gridOf, handSize, HIDDEN, parseTile, sortTiles, type Tile, tileLabel, tileLegality } from "acquire-engine";
 	import { ofType, turnLimit } from "./decisions";
 	import { seatName } from "./format";
 	import type { ViewerStore } from "./store.svelte";
@@ -10,11 +10,21 @@
 
 	const state = $derived(store.state!);
 	// Tiles the engine would accept right now; only these are actionable.
-	const playable = $derived(new Set(ofType(store.moves, "place").map((move) => parseTile(move.tile)!)));
+	const playable = $derived(
+		new Set(ofType(store.moves, "place").map((move) => parseTile(move.tile, gridOf(state.board))!))
+	);
 
 	// Two-tile games created before deadDrawsReplaced swap dead tiles at the next turn start (rules.md §4.1).
 	const replacement = $derived(
-		t(state.options.twoTiles && !state.options.deadDrawsReplaced ? "hand.deadNextTurn" : "hand.deadReplacement")
+		t(
+			state.options.edition === "1962"
+				? "hand.deadKept"
+				: state.options.edition === "lloyds"
+					? "hand.deadTurnover"
+					: state.options.twoTiles && !state.options.deadDrawsReplaced
+						? "hand.deadNextTurn"
+						: "hand.deadReplacement"
+		)
 	);
 
 	function why(seat: number, tile: Tile): string {
@@ -28,6 +38,8 @@
 		const limit = turnLimit(state, seat, tile);
 		return limit ? t(`hand.${limit}`) : "";
 	}
+
+	const label = (tile: Tile) => tileLabel(tile, gridOf(state.board));
 
 	function choose(tile: Tile): void {
 		store.selected = store.selected === tile ? undefined : tile;
@@ -54,7 +66,7 @@
 						class:selected={store.selected === tile}
 						aria-pressed={store.selected === tile}
 						disabled={store.sending}
-						onclick={() => choose(tile)}>{tileLabel(tile)}</button
+						onclick={() => choose(tile)}>{label(tile)}</button
 					>
 				{:else}
 					<span
@@ -63,9 +75,9 @@
 						class:paused={paused.includes(tile) || limited.includes(tile)}
 						title={why(seat, tile)}
 						role="img"
-						aria-label={blocked ? `${tileLabel(tile)} — ${why(seat, tile)}` : tileLabel(tile)}
+						aria-label={blocked ? `${label(tile)} — ${why(seat, tile)}` : label(tile)}
 					>
-						<span class="coordinate">{tileLabel(tile)}</span>
+						<span class="coordinate">{label(tile)}</span>
 						{#if blocked}<span class="tile-status"><TileStatusIcon {permanent} /></span>{/if}
 					</span>
 				{/if}
@@ -78,13 +90,13 @@
 				{#if dead.length}
 					<li class="dead-note">
 						<TileStatusIcon permanent={true} />
-						<span><bdi>{dead.map(tileLabel).join(", ")}</bdi> — {replacement}</span>
+						<span><bdi>{dead.map(label).join(", ")}</bdi> — {replacement}</span>
 					</li>
 				{/if}
 				{#if paused.length}
 					<li class="paused-note">
 						<TileStatusIcon permanent={false} />
-						<span><bdi>{paused.map(tileLabel).join(", ")}</bdi> — {t("hand.eighth")}</span>
+						<span><bdi>{paused.map(label).join(", ")}</bdi> — {t("hand.eighth")}</span>
 					</li>
 				{/if}
 				{#each ["oneFounding", "mergeFounded", "foundOrMerge"] as const as limit (limit)}
@@ -92,7 +104,7 @@
 					{#if tiles.length}
 						<li class="paused-note">
 							<TileStatusIcon permanent={false} />
-							<span><bdi>{tiles.map(tileLabel).join(", ")}</bdi> — {t(`hand.${limit}`)}</span>
+							<span><bdi>{tiles.map(label).join(", ")}</bdi> — {t(`hand.${limit}`)}</span>
 						</li>
 					{/if}
 				{/each}

@@ -25,6 +25,10 @@ const CASES: [number, Record<string, unknown>][] = [
 	[4, { teamPlay: true, stockSwap: "3", twoTiles: true }],
 	[6, { freeMergerOrder: true, disposalOrder: "shares", sharesPerTurn: "5" }],
 	[3, { stockSale: true }],
+	[4, { edition: "1962" }],
+	[3, { edition: "lloyds" }],
+	[4, { edition: "2016" }],
+	[3, { boardSize: "large" }],
 ];
 
 test("every seat's money sources add up to its final cash, in every mode", () => {

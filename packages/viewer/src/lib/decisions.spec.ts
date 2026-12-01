@@ -3,13 +3,14 @@ import { test } from "node:test";
 import {
 	applyMove,
 	currentSeat,
+	type GameState,
+	GRIDS,
 	initGame,
 	legalMoves,
+	type Move,
 	placementEffect,
 	tileLabel,
 	turnPlacements,
-	type GameState,
-	type Move,
 } from "acquire-engine";
 import { stripSecret } from "acquire-engine/wrapper.js";
 import { preparedPosition } from "../tutorial/lessons.ts";
@@ -136,7 +137,7 @@ test("two-tile limits explain exactly the tiles the engine blocks this turn", ()
 		if (limit === undefined) {
 			continue;
 		}
-		assert.ok(!placeable.includes(tileLabel(tile)));
+		assert.ok(!placeable.includes(tileLabel(tile, GRIDS.classic)));
 		const effect = placementEffect(state.board, tile);
 		const { founded } = turnPlacements(state);
 		assert.ok(founded, "only a founding earlier this turn limits the second tile");

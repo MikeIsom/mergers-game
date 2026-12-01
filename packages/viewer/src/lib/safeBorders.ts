@@ -1,13 +1,14 @@
-import { BOARD_COLUMNS, BOARD_ROWS, CHAIN_IDS, isSafe, type Cell } from "acquire-engine";
+import { CHAIN_IDS, gridOf, isSafe, type Cell } from "acquire-engine";
 
 /** Trace exposed tile edges only, leaving the interior grid of a safe chain unobstructed. */
 export function safeBorders(board: Cell[]) {
+	const { columns, rows } = gridOf(board);
 	return CHAIN_IDS.filter((chain) => isSafe(board, chain)).map((chain) => {
 		const edges: string[] = [];
 		const matches = (x: number, y: number) =>
-			x >= 0 && x < BOARD_COLUMNS && y >= 0 && y < BOARD_ROWS && board[x * BOARD_ROWS + y] === chain;
-		for (let x = 0; x < BOARD_COLUMNS; x++) {
-			for (let y = 0; y < BOARD_ROWS; y++) {
+			x >= 0 && x < columns && y >= 0 && y < rows && board[x * rows + y] === chain;
+		for (let x = 0; x < columns; x++) {
+			for (let y = 0; y < rows; y++) {
 				if (!matches(x, y)) {
 					continue;
 				}

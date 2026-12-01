@@ -18,13 +18,13 @@ const RULES_TABLE = [
 ];
 
 test("§8 the generated price table matches the rules table row for row", () => {
-	const generated = priceTable().map((row) => [
+	const generated = priceTable({}, 108).map((row) => [
 		rangeLabel(row.sizes.minor),
 		rangeLabel(row.sizes.medium),
 		rangeLabel(row.sizes.major),
 		row.price,
-		row.first,
-		row.second,
+		row.bonuses[0],
+		row.bonuses[1],
 	]);
 	assert.deepEqual(generated, RULES_TABLE);
 });
@@ -36,7 +36,7 @@ test("§8 tier columns are headed by the chains of that tier", () => {
 });
 
 test("a chain's current size is marked in the right row", () => {
-	const table = priceTable();
+	const table = priceTable({}, 108);
 	assert.equal(table[rowIndexFor(table, "minor", 7)]!.price, 600);
 	assert.equal(table[rowIndexFor(table, "medium", 11)]!.price, 800);
 	assert.equal(table[rowIndexFor(table, "major", 2)]!.price, 400);

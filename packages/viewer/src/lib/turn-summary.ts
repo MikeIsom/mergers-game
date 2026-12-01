@@ -3,18 +3,19 @@
 // numbers are used; nothing is inferred about hidden holdings.
 import {
 	CHAIN_IDS,
+	type ChainId,
 	chainSize,
 	connectedLoose,
 	currentSeat,
-	placementEffect,
-	sharePrice,
-	stockSwapCost,
-	parseTile,
-	type ChainId,
 	type GameState,
+	gridOf,
 	type LogEntry,
 	type Move,
+	parseTile,
+	placementEffect,
+	sharePrice,
 	type Shares,
+	stockSwapCost,
 } from "acquire-engine";
 import { describePlacement } from "./decisions.ts";
 import { describeEntryParts, type Lang, type LogPart } from "./format.ts";
@@ -31,13 +32,21 @@ export function moveEffect(state: GameState, move: Move): Effect | undefined {
 	if (seat === undefined) {
 		return undefined;
 	}
-	const price = (chain: ChainId) => sharePrice(chain, chainSize(state.board, chain));
+	const price = (chain: ChainId) => sharePrice(state.options, chain, chainSize(state.board, chain));
 	switch (move.type) {
 		case "buy": {
 			const shares = Object.entries(move.shares) as [ChainId, number][];
+			// A Lloyd's funding trade hands shares over at their current price (rules.md §17.1).
+			const given = Object.entries(move.give ?? {}) as [ChainId, number][];
+			const changes: Partial<Record<ChainId, number>> = { ...move.shares };
+			for (const [chain, count] of given) {
+				changes[chain] = (changes[chain] ?? 0) - count;
+			}
 			return {
-				cash: -shares.reduce((sum, [chain, count]) => sum + count * price(chain), 0),
-				shares: move.shares,
+				cash:
+					given.reduce((sum, [chain, count]) => sum + count * price(chain), 0) -
+					shares.reduce((sum, [chain, count]) => sum + count * price(chain), 0),
+				shares: changes,
 			};
 		}
 		case "swap":
@@ -51,14 +60,16 @@ export function moveEffect(state: GameState, move: Move): Effect | undefined {
 			const merger = state.merger!;
 			const defunct = merger.current!;
 			return {
-				cash: move.sell * sharePrice(defunct, merger.sizes[defunct]!),
+				cash: move.sell * sharePrice(state.options, defunct, merger.sizes[defunct]!),
 				shares: { [defunct]: -(move.sell + move.trade), [merger.survivor!]: move.trade / 2 },
 			};
 		}
 		case "found":
 			return { cash: 0, shares: state.bank[move.chain] > 0 ? { [move.chain]: 1 } : {} };
 		case "place":
-			return placementEffect(state.board, parseTile(move.tile)!).kind === "merge" ? undefined : { cash: 0, shares: {} };
+			return placementEffect(state.board, parseTile(move.tile, gridOf(state.board))!).kind === "merge"
+				? undefined
+				: { cash: 0, shares: {} };
 		case "pass":
 		case "announce":
 			return { cash: 0, shares: {} };
@@ -99,6 +110,14 @@ function pendingEntry(state: GameState, move: Move, seat: number): LogEntry | un
 	switch (move.type) {
 		case "buy": {
 			const cost = -(moveEffect(state, move)?.cash ?? 0);
+			if (move.give) {
+				const gaveValue = Object.entries(move.give).reduce(
+					(sum, [chain, count]) =>
+						sum + count * sharePrice(state.options, chain as ChainId, chainSize(state.board, chain as ChainId)),
+					0
+				);
+				return { type: "bought", seat, shares: move.shares, cost, gave: move.give, gaveValue };
+			}
 			return { type: "bought", seat, shares: move.shares, cost };
 		}
 		case "swap":
@@ -128,7 +147,7 @@ function pendingEntry(state: GameState, move: Move, seat: number): LogEntry | un
 				sold: move.sell,
 				traded: move.trade,
 				held: state.seats[seat]!.shares[chain] - move.sell - move.trade,
-				proceeds: move.sell * sharePrice(chain, merger.sizes[chain]!),
+				proceeds: move.sell * sharePrice(state.options, chain, merger.sizes[chain]!),
 			};
 		}
 		case "pass":
@@ -167,7 +186,7 @@ export function turnSummary(state: GameState, move: Move, lang: Lang, undoFrom: 
 						kind: "text" as const,
 						text: lang.t("place.effect", {
 							tile: move.tile,
-							effect: describePlacement(state, parseTile(move.tile)!, lang),
+							effect: describePlacement(state, parseTile(move.tile, gridOf(state.board))!, lang),
 						}),
 					},
 				]

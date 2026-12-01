@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tileLabel } from "acquire-engine";
+	import { gridOf, tileLabel } from "acquire-engine";
 	import { describePlacement } from "./decisions";
 	import type { ViewerStore } from "./store.svelte";
 
@@ -13,12 +13,13 @@
 	} = $props();
 
 	const t = $derived(store.lang.t);
+	const label = (tile: number) => tileLabel(tile, gridOf(store.state!.board));
 	const tile = $derived(
 		store.state?.phase === "place" && store.moves.length > 0 && !store.sending ? store.selected : undefined
 	);
 
 	// Placing can cross a commit boundary (e.g. paying merger bonuses), ending undo.
-	const outcome = $derived(tile === undefined ? undefined : store.outcome({ type: "place", tile: tileLabel(tile) }));
+	const outcome = $derived(tile === undefined ? undefined : store.outcome({ type: "place", tile: label(tile) }));
 	const final = $derived(store.drafting && !!outcome?.commits);
 	// This row already warns about the final step, so the placement skips the separate review;
 	// a placement that ends the turn still gets its turn summary.
@@ -36,12 +37,12 @@
 
 {#if tile !== undefined}
 	<div class="place-confirm" class:near-hand={nearHand} bind:this={row}>
-		<p>{t("place.effect", { tile: tileLabel(tile), effect: describePlacement(store.state!, tile, store.lang) })}</p>
+		<p>{t("place.effect", { tile: label(tile), effect: describePlacement(store.state!, tile, store.lang) })}</p>
 		<button
 			type="button"
 			class="actionable primary"
-			onclick={() => store.send({ type: "place", tile: tileLabel(tile) }, confirmed)}
-			>{t("place.button", { tile: tileLabel(tile) })}</button
+			onclick={() => store.send({ type: "place", tile: label(tile) }, confirmed)}
+			>{t("place.button", { tile: label(tile) })}</button
 		>
 		<button type="button" class="actionable" onclick={() => (store.selected = undefined)}>{t("place.another")}</button>
 		{#if final}<p class="final-note">{t("turn.finalStep")}</p>{/if}

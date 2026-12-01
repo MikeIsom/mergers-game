@@ -45,6 +45,8 @@ for (const key of [
 	"sharesPerTurn",
 	"handSize",
 	"disposalOrder",
+	"edition",
+	"boardSize",
 ]) {
 	const value = params.get(key);
 	if (value) {

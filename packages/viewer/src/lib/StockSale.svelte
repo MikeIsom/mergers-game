@@ -23,7 +23,7 @@
 	});
 	const max = $derived(choices.filter((move) => move.chain === chain).at(-1)?.count ?? 0);
 	const selected = $derived(choices.find((move) => move.chain === chain && move.count === count));
-	const priceOf = (id: ChainId) => sharePrice(id, chainSize(game.board, id));
+	const priceOf = (id: ChainId) => sharePrice(game.options, id, chainSize(game.board, id));
 	const value = $derived(selected ? money(selected.count * priceOf(chain)) : "");
 	const after = $derived.by(() => {
 		const effect = selected && moveEffect(game, selected);
