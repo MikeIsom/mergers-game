@@ -175,7 +175,7 @@ test("§15 endSize 31: a 31-tile chain meets the end condition; safe size and pr
 		/cannot be ended/,
 		"a 10-tile chain is still not safe"
 	);
-	assert.equal(sharePrice("tower", 31), 900);
+	assert.equal(sharePrice({}, "tower", 31), 900);
 });
 
 test("§15 autoEnd: the game ends at the end of the turn in which an end condition first holds", () => {

@@ -2,7 +2,7 @@ import { bankHolding, placeNextBankTile } from "./bank.js";
 import { chainSize, connectedLoose } from "./board.js";
 import { computeBonuses } from "./bonuses.js";
 import { CHAIN_IDS, type ChainId } from "./config.js";
-import { majorityBonus, minorityBonus, sharePrice } from "./prices.js";
+import { bonusAmounts, sharePrice } from "./prices.js";
 import type { Tile } from "./tiles.js";
 import type { GameState, MergerState } from "./types.js";
 
@@ -123,8 +123,7 @@ export function payBonuses(state: GameState, chain: ChainId, size: number, bankT
 	const holdings = state.seats.map((seat) => seat.shares[chain]);
 	const amounts = computeBonuses(
 		bank ? [...holdings, bank.shares] : holdings,
-		majorityBonus(chain, size),
-		minorityBonus(chain, size)
+		bonusAmounts(state.options, chain, size)
 	);
 	const payouts = holdings.flatMap((_, seat) => (amounts[seat]! > 0 ? [{ seat, amount: amounts[seat]! }] : []));
 	for (const { seat, amount } of payouts) {
@@ -141,6 +140,9 @@ export function payBonuses(state: GameState, chain: ChainId, size: number, bankT
 
 /** The most defunct shares `seat` may trade in now (§7.2: 2-for-1, limited by the bank). */
 export function maxTrade(state: GameState, seat: number): number {
+	if (state.options.edition === "lloyds") {
+		return 0; // rules.md §17.1: hold or sell only.
+	}
 	const m = merger(state);
 	const held = state.seats[seat]!.shares[m.current!];
 	const byBank = state.bank[m.survivor!] * 2;
@@ -154,7 +156,7 @@ export function dispose(state: GameState, seat: number, sell: number, trade: num
 	const survivor = m.survivor!;
 	const player = state.seats[seat]!;
 	const held = player.shares[chain] - sell - trade;
-	const proceeds = sell * sharePrice(chain, m.sizes[chain]!);
+	const proceeds = sell * sharePrice(state.options, chain, m.sizes[chain]!);
 	player.shares[chain] -= sell + trade;
 	state.bank[chain] += sell + trade;
 	player.cash += proceeds;
@@ -174,7 +176,7 @@ function completeMerger(state: GameState): void {
 	const survivor = m.survivor!;
 	for (let tile = 0; tile < state.board.length; tile++) {
 		const cell = state.board[tile] ?? null;
-		if (cell !== null && cell !== "loose" && cell !== survivor && m.sizes[cell] !== undefined) {
+		if (cell !== null && cell !== "loose" && cell !== "dead" && cell !== survivor && m.sizes[cell] !== undefined) {
 			state.board[tile] = survivor;
 		}
 	}

@@ -16,15 +16,11 @@ export type ChainId = (typeof CHAINS)[number]["id"];
 
 export const CHAIN_IDS: readonly ChainId[] = CHAINS.map((c) => c.id);
 
-export const BOARD_COLUMNS = 12;
-export const BOARD_ROWS = 9;
-export const TILE_COUNT = BOARD_COLUMNS * BOARD_ROWS;
 export const STARTING_CASH = 6000;
 export const HAND_SIZE = 6;
 export const TWO_TILE_HAND_SIZE = 8;
+/** Shares of each chain in the classic game; see sharesPerChain for the editions. */
 export const SHARES_PER_CHAIN = 25;
-export const SAFE_SIZE = 11;
-export const END_SIZE = 41;
 /** Automatic turn advances allowed within one move before declaring a deadlock. */
 export const AUTO_TURN_LIMIT = 50;
 /** Moves auto-played for dropped seats within one call; a whole game needs far fewer. */

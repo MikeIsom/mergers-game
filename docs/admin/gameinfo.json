@@ -96,6 +96,50 @@
 			"default": false
 		},
 		{
+			"name": "edition",
+			"label": "Rules",
+			"type": "select",
+			"default": "classic",
+			"items": [
+				{
+					"name": "classic",
+					"label": "Classic (standard)"
+				},
+				{
+					"name": "lloyds",
+					"label": "Lloyd's rules"
+				},
+				{
+					"name": "2016",
+					"label": "2016 edition (10×10 board, three bonuses)"
+				},
+				{
+					"name": "1962",
+					"label": "1962 edition"
+				}
+			]
+		},
+		{
+			"name": "boardSize",
+			"label": "Board size",
+			"type": "select",
+			"default": "classic",
+			"items": [
+				{
+					"name": "classic",
+					"label": "Classic 12×9 (standard)"
+				},
+				{
+					"name": "small",
+					"label": "Small 10×8 (quicker)"
+				},
+				{
+					"name": "large",
+					"label": "Large 14×10 (for 5-6 players)"
+				}
+			]
+		},
+		{
 			"name": "endSize",
 			"label": "Chain size that ends the game",
 			"type": "select",

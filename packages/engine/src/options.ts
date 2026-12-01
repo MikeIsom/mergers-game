@@ -1,7 +1,13 @@
-import { END_SIZE, HAND_SIZE, MAX_BUY, TWO_TILE_HAND_SIZE } from "./config.js";
+import { HAND_SIZE, MAX_BUY, TWO_TILE_HAND_SIZE } from "./config.js";
+import { EDITIONS, gridFor, type Edition } from "./rules.js";
+import { GRIDS } from "./tiles.js";
 
 /** rules.md §15, after normalisation against the player count. */
 export interface GameOptions {
+	/** rules.md §17: the rule edition. Omitted for the classic game, so older games replay. */
+	edition?: Exclude<Edition, "classic">;
+	/** rules.md §15: a smaller or larger board than the classic 12×9. Omitted for classic. */
+	boardSize?: "small" | "large";
 	/** Full public holdings (rules.md §13), also the highest holdingsVisibility level. */
 	publicHoldings: boolean;
 	/**
@@ -52,12 +58,15 @@ export const DEFAULT_OPTIONS: GameOptions = {
 	teamPlay: false,
 	twoPlayerMode: "bank",
 	autoEnd: false,
-	endSize: END_SIZE,
+	endSize: GRIDS.classic.end,
 	deadDrawsReplaced: true,
 };
 
 const END_SIZES = [41, 31];
 const HAND_SIZES = [6, 8, 10, 12, "6", "8", "10", "12"];
+
+/** The optionIgnored reason when Lloyd's overrides a holdings level. */
+const LLOYDS_SECRET = "Lloyd's keeps holdings secret";
 
 /** The optionIgnored reason when the legacy checkbox already makes holdings public. */
 export const PUBLIC_HOLDINGS_OVERRIDE = "publicHoldings makes all holdings public";
@@ -94,6 +103,25 @@ export function normalizeOptions(
 		delete options.deadDrawsReplaced;
 	}
 
+	if (EDITIONS.includes(raw.edition as Edition)) {
+		if (raw.edition !== "classic") {
+			options.edition = raw.edition as GameOptions["edition"];
+		}
+	} else if (raw.edition !== undefined) {
+		ignored.push({ option: "edition", value: raw.edition, reason: "unknown value" });
+	}
+	const edition = options.edition;
+	if (raw.boardSize === "small" || raw.boardSize === "large") {
+		if (edition === "2016") {
+			ignored.push({ option: "boardSize", value: raw.boardSize, reason: "the 2016 edition uses its own 10×10 board" });
+		} else {
+			options.boardSize = raw.boardSize;
+		}
+	} else if (raw.boardSize !== undefined && raw.boardSize !== "classic") {
+		ignored.push({ option: "boardSize", value: raw.boardSize, reason: "unknown value" });
+	}
+	options.endSize = gridFor(options).end;
+
 	// The legacy publicHoldings checkbox always means full public holdings and wins over the
 	// holdingsVisibility select. Only an intermediate level it overrides is reported: the
 	// select's default "private" is always sent.
@@ -109,11 +137,19 @@ export function normalizeOptions(
 		}
 		visibility = "public";
 	}
+	if (edition === "lloyds" && visibility !== "private") {
+		ignored.push({ option: "holdingsVisibility", value: visibility, reason: LLOYDS_SECRET });
+		visibility = "private";
+	}
 	options.publicHoldings = visibility === "public";
 	if (visibility === "cash" || visibility === "cashAndShareCount") {
 		options.holdingsVisibility = visibility;
 	}
-	options.autoEnd = raw.autoEnd === true;
+	// rules.md §17: 1962 ends by itself when a condition holds; Lloyd's when the tiles run out.
+	options.autoEnd = edition === "1962" || (raw.autoEnd === true && edition !== "lloyds");
+	if (raw.autoEnd === true && edition === "lloyds") {
+		ignored.push({ option: "autoEnd", value: true, reason: "a Lloyd's game ends when the tiles run out" });
+	}
 
 	if (raw.teamPlay === true) {
 		if (players === 4) {
@@ -135,14 +171,24 @@ export function normalizeOptions(
 
 	if (raw.endSize !== undefined) {
 		const size = Number(raw.endSize);
-		if (END_SIZES.includes(size)) {
+		if (END_SIZES.includes(size) && options.endSize === GRIDS.classic.end) {
 			options.endSize = size;
+		} else if (END_SIZES.includes(size)) {
+			if (size !== GRIDS.classic.end) {
+				ignored.push({ option: "endSize", value: raw.endSize, reason: "only applies to the classic board" });
+			}
 		} else {
 			ignored.push({ option: "endSize", value: raw.endSize, reason: "unknown value" });
 		}
 	}
 
-	if (raw.stockSwap === "unlimited") {
+	if (edition === "lloyds") {
+		for (const option of ["stockSwap", "stockSale"] as const) {
+			if (raw[option] !== undefined && raw[option] !== "off" && raw[option] !== false) {
+				ignored.push({ option, value: raw[option], reason: "Lloyd's has its own trading rule" });
+			}
+		}
+	} else if (raw.stockSwap === "unlimited") {
 		options.stockSwap = "unlimited";
 	} else if (raw.stockSwap !== undefined && raw.stockSwap !== "off") {
 		if ([3, 5, 7, "3", "5", "7"].includes(raw.stockSwap as number | string)) {
@@ -152,12 +198,18 @@ export function normalizeOptions(
 		}
 	}
 
-	if (raw.stockSale === true) {
+	if (raw.stockSale === true && edition !== "lloyds") {
 		options.stockSale = true;
 	}
 
 	if (raw.sharesPerTurn !== undefined) {
-		if ([4, 5, "4", "5"].includes(raw.sharesPerTurn as number | string)) {
+		if (edition === "1962" && [4, 5, "4", "5"].includes(raw.sharesPerTurn as number | string)) {
+			ignored.push({
+				option: "sharesPerTurn",
+				value: raw.sharesPerTurn,
+				reason: "the 1962 edition sells one share per turn",
+			});
+		} else if ([4, 5, "4", "5"].includes(raw.sharesPerTurn as number | string)) {
 			options.sharesPerTurn = Number(raw.sharesPerTurn) as 4 | 5;
 		} else if (raw.sharesPerTurn !== 3 && raw.sharesPerTurn !== "3") {
 			ignored.push({ option: "sharesPerTurn", value: raw.sharesPerTurn, reason: "unknown value" });
@@ -186,7 +238,10 @@ export function normalizeOptions(
 	if (raw.freeMergerOrder === true) {
 		options.freeMergerOrder = true;
 	}
-	if (raw.disposalOrder === "shares") {
+	if (edition === "lloyds") {
+		// rules.md §17.1: the largest holder decides first.
+		options.disposalOrder = "shares";
+	} else if (raw.disposalOrder === "shares") {
 		options.disposalOrder = "shares";
 	} else if (raw.disposalOrder !== undefined && raw.disposalOrder !== "turn") {
 		ignored.push({ option: "disposalOrder", value: raw.disposalOrder, reason: "unknown value" });
@@ -197,7 +252,7 @@ export function normalizeOptions(
 
 /** Total purchases across all chains, independent of stock swaps and tile placements. */
 export function sharePurchaseLimit(options: GameOptions): number {
-	return options.sharesPerTurn ?? MAX_BUY;
+	return options.edition === "1962" ? 1 : (options.sharesPerTurn ?? MAX_BUY);
 }
 
 /** Games created before the handSize option hold 6 tiles, or 8 with twoTiles. */

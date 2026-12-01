@@ -2,7 +2,7 @@
 // last line a move wrote; after a full turn that is the next "turn" entry, so its line sums up
 // the turn that just ended. Kept defunct shares are left out while holdings are private.
 import { CHAINS, type ChainId } from "./config.js";
-import { tileLabel, type Tile } from "./tiles.js";
+import { gridOf, tileLabel, type Grid, type Tile } from "./tiles.js";
 import type { GameState, LogEntry } from "./types.js";
 
 const chainName = (chain: ChainId) => CHAINS.find((c) => c.id === chain)!.name;
@@ -19,11 +19,16 @@ function count(n: number, noun: string): string {
 	return `${n} ${noun}${n === 1 ? "" : "s"}`;
 }
 
+/** BGS shows these lines to everyone, so Lloyd's purchases stay vague until the end (§17.1). */
+function secretBuys(state: GameState): boolean {
+	return state.options.edition === "lloyds" && !state.ended;
+}
+
 function shareList(shares: Partial<Record<ChainId, number>>): string {
 	return list(Object.entries(shares).map(([chain, n]) => `${n} ${chainName(chain as ChainId)}`));
 }
 
-const tiles = (labels: Tile[]) => list(labels.map(tileLabel));
+const tiles = (labels: Tile[], grid: Grid) => list(labels.map((tile) => tileLabel(tile, grid)));
 
 const BANK_TILE = {
 	loose: "stays loose",
@@ -86,7 +91,7 @@ export function turnSummary(state: GameState, index: number): string {
 		} else if (entry.type === "soldStock") {
 			parts.push(`sold ${entry.count} ${chainName(entry.chain)}`);
 		} else if (entry.type === "bought" && Object.keys(entry.shares).length > 0) {
-			parts.push(`bought ${shareList(entry.shares)}`);
+			parts.push(secretBuys(state) ? "bought stock" : `bought ${shareList(entry.shares)}`);
 		} else if (entry.type === "announced") {
 			parts.push("announced the end");
 		} else if (entry.type === "dropped" && entry.seat === seat) {
@@ -104,7 +109,7 @@ export function simpleLine(state: GameState, entry: LogEntry): string {
 		case "optionIgnored":
 			return `Option ${entry.option} was ignored: ${entry.reason}`;
 		case "turnOrder":
-			return `Turn order tiles: ${list(entry.tiles.map((tile, i) => `${seat(i)} ${tileLabel(tile)}`))}. ${seat(entry.first)} goes first`;
+			return `Turn order tiles: ${list(entry.tiles.map((tile, i) => `${seat(i)} ${tileLabel(tile, gridOf(state.board))}`))}. ${seat(entry.first)} goes first`;
 		case "turn":
 			return `${seat(entry.seat)}'s turn`;
 		case "move": {
@@ -131,6 +136,9 @@ export function simpleLine(state: GameState, entry: LogEntry): string {
 				case "sell":
 					return `${name} sold ${move.count} ${chainName(move.chain)}`;
 				case "buy": {
+					if (secretBuys(state)) {
+						return `${name} bought stock${auto}`;
+					}
 					const bought = shareList(move.shares);
 					return bought ? `${name} bought ${bought}${auto}` : `${name} bought nothing${auto}`;
 				}
@@ -140,14 +148,22 @@ export function simpleLine(state: GameState, entry: LogEntry): string {
 		case "skipPlace":
 			return `${seat(entry.seat)} placed no tile`;
 		case "founded":
-			return `${seat(entry.seat)} founded ${chainName(entry.chain)} (${count(entry.size, "tile")})${entry.bonus ? " and received a free share" : "; no free share was left"}`;
+			return `${seat(entry.seat)} founded ${chainName(entry.chain)} (${count(entry.size, "tile")})${
+				entry.bonus
+					? " and received a free share"
+					: entry.cash
+						? ` and received ${money(entry.cash)} as no share was left`
+						: state.options.edition === "1962"
+							? ""
+							: "; no free share was left"
+			}`;
 		case "grew":
 			return `${chainName(entry.chain)} grew to ${count(entry.size, "tile")}`;
 		case "merger": {
 			const chains = list(
 				Object.entries(entry.sizes).map(([chain, size]) => `${chainName(chain as ChainId)} (${size})`)
 			);
-			const tile = tileLabel(entry.tile);
+			const tile = tileLabel(entry.tile, gridOf(state.board));
 			return entry.byBank
 				? `The bank's tile ${tile} merges ${chains}`
 				: `${seat(entry.seat)}'s ${tile} merges ${chains}`;
@@ -161,7 +177,7 @@ export function simpleLine(state: GameState, entry: LogEntry): string {
 				line +=
 					entry.bank.tile === null
 						? "; the bank held 0 shares (empty pool)"
-						: `; the bank held ${count(entry.bank.shares, "share")} (drew ${tileLabel(entry.bank.tile)})`;
+						: `; the bank held ${count(entry.bank.shares, "share")} (drew ${tileLabel(entry.bank.tile, gridOf(state.board))})`;
 				if (entry.bank.amount > 0) {
 					line += ` and kept ${money(entry.bank.amount)}`;
 				}
@@ -186,19 +202,22 @@ export function simpleLine(state: GameState, entry: LogEntry): string {
 		case "merged":
 			return `${chainName(entry.survivor)} now has ${count(entry.size, "tile")}`;
 		case "bankTile":
-			return `The bank's tile ${tileLabel(entry.tile)} ${BANK_TILE[entry.result]}`;
+			return `The bank's tile ${tileLabel(entry.tile, gridOf(state.board))} ${BANK_TILE[entry.result]}`;
 		case "swapped":
 			return `${seat(entry.seat)} swapped ${entry.count} ${chainName(entry.from)} for ${entry.count} ${chainName(entry.to)} (${entry.cost > 0 ? "paid " + money(entry.cost) : entry.cost < 0 ? "received " + money(-entry.cost) : "no cash difference"})`;
 		case "soldStock":
 			return `${seat(entry.seat)} sold ${entry.count} ${chainName(entry.chain)} for ${money(entry.proceeds)}`;
 		case "bought": {
+			if (secretBuys(state) || entry.hidden) {
+				return `${seat(entry.seat)} bought stock`;
+			}
 			const bought = shareList(entry.shares);
 			return bought
 				? `${seat(entry.seat)} bought ${bought} for ${money(entry.cost)}`
 				: `${seat(entry.seat)} bought no shares`;
 		}
 		case "discarded":
-			return `${seat(entry.seat)} discarded unplayable ${tiles(entry.tiles)}`;
+			return `${seat(entry.seat)} discarded unplayable ${tiles(entry.tiles, gridOf(state.board))}`;
 		case "drew":
 			return entry.count === 1 ? `${seat(entry.seat)} drew a tile` : `${seat(entry.seat)} drew ${entry.count} tiles`;
 		case "dropped":

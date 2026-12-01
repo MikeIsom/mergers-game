@@ -12,6 +12,8 @@ export * from "./src/scoring.js";
 export * from "./src/net-worth.js";
 export { stockSwapsRemaining, stockSwapCost, maxStockSwap } from "./src/stock-swap.js";
 export { maxStockSale } from "./src/stock-sale.js";
+export * from "./src/rules.js";
+export { fundingShares, purchaseCost } from "./src/lloyds.js";
 export * from "./src/bank.js";
 export * from "./src/options.js";
 export * from "./src/autoplay.js";

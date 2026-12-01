@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ChainId } from "./config.js";
-import { majorityBonus, minorityBonus, sharePrice } from "./prices.js";
+import { bonusAmounts, sharePrice } from "./prices.js";
 
 // rules.md §8, transcribed row by row: [minor sizes, medium sizes, major sizes, price, 1st, 2nd].
 type Band = [number, number] | null;
@@ -35,9 +35,9 @@ TABLE.forEach((row, index) => {
 			}
 			for (let size = band[0]; size <= band[1]; size++) {
 				for (const chain of TIER_CHAINS[tier]!) {
-					assert.equal(sharePrice(chain, size), price, `${chain} size ${size} price`);
-					assert.equal(majorityBonus(chain, size), first, `${chain} size ${size} 1st bonus`);
-					assert.equal(minorityBonus(chain, size), second, `${chain} size ${size} 2nd bonus`);
+					assert.equal(sharePrice({}, chain, size), price, `${chain} size ${size} price`);
+					assert.equal(bonusAmounts({}, chain, size)[0], first, `${chain} size ${size} 1st bonus`);
+					assert.equal(bonusAmounts({}, chain, size)[1], second, `${chain} size ${size} 2nd bonus`);
 				}
 			}
 		}
@@ -57,5 +57,5 @@ test("§8 every chain size from 2 to 108 is covered by exactly one table row per
 });
 
 test("§8 prices are not defined below chain size 2", () => {
-	assert.throws(() => sharePrice("tower", 1));
+	assert.throws(() => sharePrice({}, "tower", 1));
 });

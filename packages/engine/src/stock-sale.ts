@@ -17,7 +17,7 @@ export function maxStockSale(state: GameState, chain: ChainId): number {
 /** Sells shares back to the bank at the chain's current price. */
 export function sellStock(state: GameState, chain: ChainId, count: number): void {
 	const seat = state.seats[state.activeSeat]!;
-	const proceeds = count * sharePrice(chain, chainSize(state.board, chain));
+	const proceeds = count * sharePrice(state.options, chain, chainSize(state.board, chain));
 	seat.shares[chain] -= count;
 	state.bank[chain] += count;
 	seat.cash += proceeds;

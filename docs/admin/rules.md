@@ -161,6 +161,8 @@ Because replaying the game would show the full history, replay is only available
 
 ## Game options
 
+- **Rules:** classic, Lloyd's, 2016 or 1962 (see Rule editions).
+- **Board size:** classic 12×9; small 10×8 (safe at 9 tiles, ends at 31) for quicker games; or large 14×10 (safe at 13, ends at 50) for five or six players. The 2016 edition always uses its own 10×10 board.
 - **Limited game log:** the log shows only the current turn and the round before it, until the game ends (see above).
 - **Two tiles per turn:** two tiles placed every turn (see above).
 - **Tiles in hand:** 6 (standard), 8, 10 or 12 tiles in each hand, with or without two tiles per turn.
@@ -176,6 +178,43 @@ Because replaying the game would show the full history, replay is only available
 - **Chain size that ends the game:** 41 tiles (standard) or 31 tiles for a shorter game. Safe size and prices don't change.
 
 Options that don't fit the number of players are ignored, and the log says so.
+
+## Rule editions
+
+The **Rules** setting picks the classic game or one of three published variants. Each
+changes only what is listed here.
+
+### Lloyd's rules
+
+- Nobody may track stock on paper: everyone's holdings stay hidden, other players' purchases
+  show only as "bought stock", and the bank's stock shows only as "3+" until fewer remain.
+  Everything is revealed at the end.
+- If you can't afford the shares you want, you may pay part of the price with shares of
+  one other chain, at its current price, handing over only as many as you need. Any change
+  comes back in cash.
+- Founding a chain whose shares are all held pays you its share price in cash instead.
+- A tile that would merge two safe chains is turned face down on its square and replaced.
+- In a merger you may only keep or sell defunct stock, never trade it. The largest holder decides first.
+- Nobody announces the end: the game ends when the tiles run out.
+- Turn-order tiles go back into the pile instead of onto the board.
+
+### 2016 edition
+
+- A 10×10 board (100 tiles, 1A to 10J). Chains are safe at 10 tiles; the game can end when
+  a chain reaches 38.
+- 24 shares of each chain, and prices step up at 6, 8, 18, 28 and 38 tiles.
+- Mergers pay three bonuses: 10×, 7.5× and 5× the share price. A tie for first shares the
+  first and second bonuses, and the next holder gets the third. A sole holder gets the first
+  and third bonuses.
+
+### 1962 edition
+
+- Every chain costs the same: $200 at two tiles, like Tower and Luxor.
+- Chains have 22 to 35 shares. At the start, 60 shares are dealt out secretly and evenly.
+- You keep your turn-order tile; the earliest letter goes first.
+- Buy one share per turn. Founders get no free share.
+- Unplayable tiles stay in your hand.
+- The game ends by itself at the end of the turn when an end condition is met.
 
 ## Players who leave
 

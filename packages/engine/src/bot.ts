@@ -1,11 +1,12 @@
 import { activeChains, chainSize, connectedLoose, placementEffect } from "./board.js";
 import { computeBonuses } from "./bonuses.js";
-import { CHAIN_IDS, SAFE_SIZE, SHARES_PER_CHAIN, STARTING_CASH, type ChainId } from "./config.js";
+import { CHAIN_IDS, STARTING_CASH, type ChainId } from "./config.js";
 import { legalMoves } from "./legal.js";
 import { merger } from "./merger.js";
 import { currentSeat } from "./moves.js";
-import { majorityBonus, minorityBonus, sharePrice } from "./prices.js";
-import { parseTile, type Tile } from "./tiles.js";
+import { bonusAmounts, sharePrice } from "./prices.js";
+import { sharesPerChain, type RuleOptions } from "./rules.js";
+import { gridOf, parseTile, type Tile } from "./tiles.js";
 import type { GameState, Move, Shares } from "./types.js";
 import { HIDDEN } from "./view.js";
 
@@ -21,6 +22,8 @@ import { HIDDEN } from "./view.js";
  */
 
 interface Model {
+	/** The game's rules, for prices and bonuses. */
+	rules: RuleOptions;
 	size: Record<ChainId, number>;
 	shares: Shares[];
 	cash: number[];
@@ -43,8 +46,8 @@ const noShares = (): Shares => Object.fromEntries(CHAIN_IDS.map((chain) => [chai
 const perChain = (value: (chain: ChainId) => number) =>
 	Object.fromEntries(CHAIN_IDS.map((chain) => [chain, value(chain)])) as Record<ChainId, number>;
 
-function price(chain: ChainId, size: number): number {
-	return size < 2 ? 0 : sharePrice(chain, Math.min(size, 41));
+function price(rules: RuleOptions, chain: ChainId, size: number): number {
+	return size < 2 ? 0 : sharePrice(rules, chain, size);
 }
 
 /**
@@ -63,7 +66,7 @@ export function estimateHoldings(view: GameState, mine: number[]): { cash: numbe
 			continue;
 		}
 		const known = view.seats.reduce((sum, seat) => sum + Math.max(0, seat.shares[chain]), 0);
-		const total = Math.max(0, SHARES_PER_CHAIN - view.bank[chain] - known);
+		const total = Math.max(0, sharesPerChain(view.options, chain) - view.bank[chain] - known);
 		const guess = unknown.map((i) => Math.max(0, folded?.shares[i]![chain] ?? 0));
 		if (folded && guess.reduce((a, b) => a + b, 0) === total) {
 			unknown.forEach((seat, k) => (shares[seat]![chain] = guess[k]!));
@@ -86,6 +89,7 @@ function foldLog(view: GameState): { cash: number[]; shares: Shares[] } {
 				if (entry.bonus) {
 					shares[entry.seat]![entry.chain] += 1;
 				}
+				cash[entry.seat]! += entry.cash ?? 0;
 				break;
 			case "mergerPlan":
 				survivor = entry.survivor;
@@ -112,8 +116,11 @@ function foldLog(view: GameState): { cash: number[]; shares: Shares[] } {
 				cash[entry.seat]! += entry.proceeds;
 				break;
 			case "bought":
+				if (entry.hidden) {
+					break;
+				}
 				for (const chain of CHAIN_IDS) {
-					shares[entry.seat]![chain] += entry.shares[chain] ?? 0;
+					shares[entry.seat]![chain] += (entry.shares[chain] ?? 0) - (entry.gave?.[chain] ?? 0);
 				}
 				cash[entry.seat]! -= entry.cost;
 				break;
@@ -135,7 +142,7 @@ function context(view: GameState, player: number): Context {
 			);
 	const largest = Math.max(0, ...activeChains(view.board).map((chain) => chainSize(view.board, chain)));
 	const filled = view.board.filter((cell) => cell !== null).length;
-	const progress = Math.min(1, Math.max(largest / view.options.endSize, filled / 70));
+	const progress = Math.min(1, Math.max(largest / view.options.endSize, filled / (0.65 * view.board.length)));
 	const hand = mine.flatMap((seat) => view.seats[seat]!.hand.filter((tile) => tile !== HIDDEN));
 	const growth = perChain(() => 0);
 	for (const tile of hand) {
@@ -161,11 +168,16 @@ function baseModel(ctx: Context): Model {
 		}
 		size[m.survivor] = Object.values(m.sizes).reduce((a, b) => a + (b ?? 0), 0) + 1;
 	}
-	return { size, shares, cash };
+	return { rules: view.options, size, shares, cash };
 }
 
 function copy(model: Model): Model {
-	return { size: { ...model.size }, shares: model.shares.map((s) => ({ ...s })), cash: [...model.cash] };
+	return {
+		rules: model.rules,
+		size: { ...model.size },
+		shares: model.shares.map((s) => ({ ...s })),
+		cash: [...model.cash],
+	};
 }
 
 /** Each seat's worth: cash, shares and weighted bonuses (`realize` fixes the bonus weight). */
@@ -177,10 +189,11 @@ function worth(ctx: Context, model: Model, realize?: number): number[] {
 			continue;
 		}
 		const valued = realize === undefined ? size + ctx.growth[chain] : size;
-		const each = price(chain, valued);
+		const each = price(model.rules, chain, valued);
 		const holdings = model.shares.map((s) => s[chain]);
-		const bonus = computeBonuses(holdings, majorityBonus(chain, valued), minorityBonus(chain, valued));
-		const weight = realize ?? (size >= SAFE_SIZE ? 0.8 + 0.2 * ctx.progress : 0.45 + 0.45 * ctx.progress);
+		const bonus = computeBonuses(holdings, bonusAmounts(model.rules, chain, valued));
+		const weight =
+			realize ?? (size >= gridOf(ctx.view.board).safe ? 0.8 + 0.2 * ctx.progress : 0.45 + 0.45 * ctx.progress);
 		holdings.forEach((count, seat) => (values[seat]! += count * each + weight * bonus[seat]!));
 	}
 	return values;
@@ -253,9 +266,9 @@ function helpsRivals(ctx: Context, before: Model, after: Model): boolean {
 /** Pays a chain's bonuses and sells every holder's shares at its size, as a merger does. */
 function settle(model: Model, chain: ChainId, size: number): void {
 	const holdings = model.shares.map((s) => s[chain]);
-	const bonus = computeBonuses(holdings, majorityBonus(chain, size), minorityBonus(chain, size));
+	const bonus = computeBonuses(holdings, bonusAmounts(model.rules, chain, size));
 	holdings.forEach((count, seat) => {
-		model.cash[seat]! += bonus[seat]! + count * price(chain, size);
+		model.cash[seat]! += bonus[seat]! + count * price(model.rules, chain, size);
 		model.shares[seat]![chain] = 0;
 	});
 	model.size[chain] = 0;
@@ -368,10 +381,12 @@ export function botMove(view: GameState, player: number): Move {
 			}
 			// A merger that mostly pays rivals is played only when every tile would trigger one.
 			const fair = places.filter((move) => {
-				const result = mergeResult(ctx, model, parseTile(move.tile)!);
+				const result = mergeResult(ctx, model, parseTile(move.tile, gridOf(view.board))!);
 				return !result || !helpsRivals(ctx, model, result);
 			});
-			return best(fair.length ? fair : places, (move) => placeValue(ctx, model, parseTile(move.tile)!, seat))!;
+			return best(fair.length ? fair : places, (move) =>
+				placeValue(ctx, model, parseTile(move.tile, gridOf(view.board))!, seat)
+			)!;
 		}
 		case "found": {
 			const size = connectedLoose(view.board, view.pendingTile!).length;
@@ -391,7 +406,7 @@ export function botMove(view: GameState, player: number): Move {
 			const m = merger(view);
 			const chain = m.current!;
 			const survivor = m.survivor!;
-			const salePrice = price(chain, m.sizes[chain]!);
+			const salePrice = price(view.options, chain, m.sizes[chain]!);
 			const keep = 0.25 * salePrice * (1 - ctx.progress);
 			const disposed = (move: Extract<Move, { type: "dispose" }>) => {
 				const next = copy(model);
@@ -402,7 +417,7 @@ export function botMove(view: GameState, player: number): Move {
 			};
 			// Trading two for one pays when a survivor share is worth more than the two sold, or when
 			// the extra survivor shares lift the bot into a bonus place; otherwise it sells.
-			const tradeWorth = price(survivor, model.size[survivor]) > 2 * salePrice;
+			const tradeWorth = price(view.options, survivor, model.size[survivor]) > 2 * salePrice;
 			const trades = of("dispose").filter(
 				(move) => move.trade === 0 || tradeWorth || climb(ctx, model, disposed(move), seat, [survivor]) > 0
 			);
@@ -412,12 +427,13 @@ export function botMove(view: GameState, player: number): Move {
 			})!;
 		}
 		case "buy": {
-			const bought = (shares: Partial<Shares>) => {
+			const bought = (shares: Partial<Shares>, give: Partial<Shares> = {}) => {
 				const next = copy(model);
 				for (const chain of CHAIN_IDS) {
-					const count = shares[chain] ?? 0;
+					// A Lloyd's funding trade hands shares over at their current price.
+					const count = (shares[chain] ?? 0) - (give[chain] ?? 0);
 					next.shares[seat]![chain] += count;
-					next.cash[seat]! -= count * price(chain, chainSize(view.board, chain));
+					next.cash[seat]! -= count * price(view.options, chain, chainSize(view.board, chain));
 				}
 				return next;
 			};
@@ -440,7 +456,7 @@ export function botMove(view: GameState, player: number): Move {
 			}
 			// Purchases taking the majority come first, then those reaching a paying place, then value.
 			const buys = of("buy")
-				.map((move) => ({ move, next: bought(move.shares) }))
+				.map((move) => ({ move, next: bought(move.shares, move.give) }))
 				.filter(({ next }) => capped(next));
 			const tier = (next: Model) => climb(ctx, model, next, seat, chains);
 			const top = Math.max(0, ...buys.map(({ next }) => tier(next)));
@@ -462,6 +478,8 @@ function swapped(ctx: Context, model: Model, move: Extract<Move, { type: "swap" 
 	next.shares[seat]![move.from] -= move.count;
 	next.shares[seat]![move.to] += move.count;
 	next.cash[seat]! -=
-		move.count * (price(move.to, chainSize(board, move.to)) - price(move.from, chainSize(board, move.from)));
+		move.count *
+		(price(model.rules, move.to, chainSize(board, move.to)) -
+			price(model.rules, move.from, chainSize(board, move.from)));
 	return next;
 }

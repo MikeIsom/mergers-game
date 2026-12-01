@@ -1,7 +1,7 @@
 import { CHAIN_IDS } from "./config.js";
 import { visibleLog } from "./limited-log.js";
-import { holdingsVisibility, type HoldingsVisibility } from "./options.js";
-import type { GameState, Shares } from "./types.js";
+import { holdingsVisibility, sharePurchaseLimit, type HoldingsVisibility } from "./options.js";
+import type { GameState, LogEntry, Shares } from "./types.js";
 
 /** Value sent in place of anything the viewer may not see. */
 export const HIDDEN = -1;
@@ -53,7 +53,8 @@ export function viewFor(state: GameState, player: number | undefined): GameState
 		seed: "",
 		rngCounter: 0,
 		pool: state.pool.map(() => HIDDEN),
-		log: visibleLog(state),
+		log: visibleLog(state).map((entry) => maskEntry(state, entry, own, level)),
+		bank: maskBank(state, state.bank),
 		seats: state.seats.map((seat, index) => {
 			if (own.includes(index)) {
 				return structuredClone(seat);
@@ -65,4 +66,38 @@ export function viewFor(state: GameState, player: number | undefined): GameState
 			};
 		}),
 	};
+}
+
+/** Lloyd's keeps purchases and the bank's stock secret until the game ends (rules.md §17.1). */
+function lloydsSecret(state: GameState): boolean {
+	return state.options.edition === "lloyds" && !state.ended;
+}
+
+/**
+ * rules.md §17.1: in a Lloyd's game nobody is told the bank's stock. Each count is shown only
+ * up to the purchase limit, which is all a buyer needs to know which purchases are possible.
+ */
+export function maskBank(state: GameState, bank: Shares): Shares {
+	if (!lloydsSecret(state)) {
+		return { ...bank };
+	}
+	const limit = sharePurchaseLimit(state.options);
+	return Object.fromEntries(CHAIN_IDS.map((chain) => [chain, Math.min(bank[chain], limit)])) as Shares;
+}
+
+/** Log entries that would reveal hidden holdings: the 1962 deal and Lloyd's purchases. */
+function maskEntry(state: GameState, entry: LogEntry, own: number[], level: HoldingsVisibility): LogEntry {
+	if (entry.type === "dealt" && level !== "public") {
+		return {
+			...structuredClone(entry),
+			shares: entry.shares.map((shares, seat) => (own.includes(seat) ? { ...shares } : { ...HIDDEN_SHARES })),
+		};
+	}
+	if (entry.type === "bought" && lloydsSecret(state) && !own.includes(entry.seat)) {
+		return { type: "bought", seat: entry.seat, shares: {}, cost: HIDDEN, hidden: true };
+	}
+	if (entry.type === "move" && entry.move.type === "buy" && lloydsSecret(state) && !own.includes(entry.seat)) {
+		return { ...entry, move: { type: "buy", shares: {} } };
+	}
+	return entry;
 }

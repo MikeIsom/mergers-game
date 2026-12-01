@@ -3,7 +3,8 @@ import type { GameOptions } from "./options.js";
 import type { Tile } from "./tiles.js";
 
 /** An empty square, a loose tile, or a tile belonging to a chain. */
-export type Cell = null | "loose" | ChainId;
+/** "dead": a Lloyd's turnover tile, a permanently unplayable tile laid face down (§17.1). */
+export type Cell = null | "loose" | "dead" | ChainId;
 
 export type Shares = Record<ChainId, number>;
 
@@ -32,7 +33,8 @@ export type Move =
 	| { type: "dispose"; sell: number; trade: number }
 	| { type: "swap"; from: ChainId; to: ChainId; count: number }
 	| { type: "sell"; chain: ChainId; count: number }
-	| { type: "buy"; shares: Partial<Shares> };
+	/** `give`: Lloyd's funding trade, one chain's shares handed over toward the price (§17.1). */
+	| { type: "buy"; shares: Partial<Shares>; give?: Partial<Shares> };
 
 /** The complete private move sequence since the last saved position. */
 export interface TurnRequest {
@@ -66,10 +68,13 @@ export type LogEntry =
 	| { type: "optionIgnored"; option: string; value: unknown; reason: string }
 	| { type: "dropped"; seat: number }
 	| { type: "turnOrder"; tiles: Tile[]; first: number }
+	/** rules.md §17.3: the 1962 opening deal of stock, each seat's holdings afterwards. */
+	| { type: "dealt"; shares: Shares[]; bank: Shares }
 	| { type: "move"; seat: number; move: Move; auto?: true }
 	| { type: "turn"; seat: number }
 	| { type: "skipPlace"; seat: number }
-	| { type: "founded"; seat: number; chain: ChainId; size: number; bonus: boolean }
+	/** `cash`: Lloyd's pays the founder the share price when the bank has no stock (§17.1). */
+	| { type: "founded"; seat: number; chain: ChainId; size: number; bonus: boolean; cash?: number }
 	| { type: "grew"; chain: ChainId; size: number }
 	| { type: "merger"; seat: number; tile: Tile; sizes: Partial<Record<ChainId, number>>; byBank?: true }
 	| { type: "mergerPlan"; survivor: ChainId; defunct: ChainId[] }
@@ -79,7 +84,18 @@ export type LogEntry =
 	| { type: "merged"; survivor: ChainId; size: number }
 	| { type: "swapped"; seat: number; from: ChainId; to: ChainId; count: number; cost: number }
 	| { type: "soldStock"; seat: number; chain: ChainId; count: number; proceeds: number }
-	| { type: "bought"; seat: number; shares: Partial<Shares>; cost: number }
+	/** `hidden`: another seat's purchase in a Lloyd's view, with its shares and cost withheld. */
+	| {
+			type: "bought";
+			seat: number;
+			shares: Partial<Shares>;
+			/** Cash paid; negative when a funding trade returned change. */
+			cost: number;
+			hidden?: true;
+			/** Lloyd's funding trade: the shares given and their value. */
+			gave?: Partial<Shares>;
+			gaveValue?: number;
+	  }
 	| { type: "discarded"; seat: number; tiles: Tile[] }
 	| { type: "drew"; seat: number; count: number }
 	| { type: "announced"; seat: number }
