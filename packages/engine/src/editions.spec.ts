@@ -143,6 +143,12 @@ test("1962 prices every chain alike, deals 60 secret shares and keeps the turn-o
 	assert.ok(dealt?.type === "dealt");
 	assert.deepEqual(dealt.shares[0], state.seats[0]!.shares);
 	assert.equal(dealt.shares[1]!.tower, HIDDEN);
+	const logged = wrapper.logSlice(state, { player: 0 }).log.find((entry) => entry.type === "dealt");
+	assert.ok(logged?.type === "dealt");
+	assert.ok(
+		logged.shares.every((shares) => shares.tower === HIDDEN),
+		"BGS's log endpoint never carries the deal"
+	);
 	assert.deepEqual(view.bank, state.bank, "the bank's stock is public in 1962");
 	checkInvariants(state);
 });
@@ -260,6 +266,18 @@ test("Lloyd's views hide other players' purchases and the bank's exact stock", (
 		[...live.log].reverse().find((entry) => entry.type === "bought")!
 	);
 	assert.match(line, /bought stock$/);
+	// BGS's log endpoint must not carry the purchases either, for players or spectators.
+	for (const player of [undefined, 0, 1, 2]) {
+		const bought = wrapper.logSlice(live, { player }).log.filter((entry) => entry.type === "bought");
+		assert.ok(bought.length >= 6);
+		assert.ok(bought.every((entry) => entry.type === "bought" && entry.hidden && entry.cost === HIDDEN));
+		const moves = wrapper.logSlice(live, { player }).log.filter((entry) => entry.type === "move");
+		assert.ok(
+			moves.every(
+				(entry) => entry.type !== "move" || entry.move.type !== "buy" || !Object.keys(entry.move.shares).length
+			)
+		);
+	}
 });
 
 test("every edition and board size plays to the end with bots and replays exactly", () => {

@@ -100,8 +100,11 @@ export function logSlice(
 	const log = visibleLog(data);
 	// Summaries must use the same filtered history: a visible turn can follow hidden moves.
 	const shown = { ...data, log };
+	// Entries are masked as a spectator sees them, so every player gets the same log and none
+	// carries a secret: Lloyd's purchases and the 1962 deal (rules.md §13, §17).
+	const masked = viewFor(data, undefined).log;
 	return {
-		log: log.slice(start, end + 1).map((entry, i) => ({
+		log: masked.slice(start, end + 1).map((entry, i) => ({
 			...entry,
 			simple: simpleLineAt(shown, start + i),
 		})),
