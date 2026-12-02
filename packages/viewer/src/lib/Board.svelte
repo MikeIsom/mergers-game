@@ -1,14 +1,5 @@
 <script lang="ts">
-	import {
-		BOARD_COLUMNS,
-		BOARD_ROWS,
-		HIDDEN,
-		parseTile,
-		tileLabel,
-		tileLegality,
-		type GameState,
-		type Tile,
-	} from "acquire-engine";
+	import { gridOf, HIDDEN, parseTile, tileLabel, tileLegality, type GameState, type Tile } from "acquire-engine";
 	import { ofType, turnLimit } from "./decisions";
 	import { chainName } from "./format";
 	import { CHAIN_STYLES } from "./palette";
@@ -26,15 +17,17 @@
 		onplace: (tile: Tile) => void;
 	} = $props();
 
-	// Rows A-I down, columns 1-12 across, like the printed board. Tile index = (column - 1) * 9 + row.
-	const ROW_LETTERS = "ABCDEFGHI";
-	const rows = Array.from({ length: BOARD_ROWS }, (_, row) => row);
-	const columns = Array.from({ length: BOARD_COLUMNS }, (_, column) => column);
-	const tileAt = (row: number, column: number) => column * BOARD_ROWS + row;
+	// Rows down from A, columns across from 1, like the printed board (12×9 classic, 10×10 in
+	// 2016, or another board size). Tile index = (column - 1) * rows + row.
+	const ROW_LETTERS = "ABCDEFGHIJ";
+	const grid = $derived(gridOf(state.board));
+	const rows = $derived(Array.from({ length: grid.rows }, (_, row) => row));
+	const columns = $derived(Array.from({ length: grid.columns }, (_, column) => column));
+	const tileAt = (row: number, column: number) => column * grid.rows + row;
 	const pendingTile = $derived(state.merger?.tile ?? state.pendingTile);
 	const store = useStore();
 	const t = $derived(store.lang.t);
-	const playable = $derived(new Set(ofType(store.moves, "place").map((move) => parseTile(move.tile)!)));
+	const playable = $derived(new Set(ofType(store.moves, "place").map((move) => parseTile(move.tile, grid)!)));
 	const borders = $derived(safeBorders(state.board));
 
 	/** Why one of the viewer's tiles can't be placed now, or undefined. */
@@ -60,7 +53,7 @@
 	);
 </script>
 
-<div class="frame" dir="ltr">
+<div class="frame" dir="ltr" style:--columns={grid.columns} style:--rows={grid.rows}>
 	<div></div>
 	<div class="numbers" aria-hidden="true">
 		{#each columns as column (column)}<span>{column + 1}</span>{/each}
@@ -73,7 +66,7 @@
 			{#each columns as column (column)}
 				{@const tile = tileAt(row, column)}
 				{@const cell = state.board[tile] ?? null}
-				{@const label = tileLabel(tile)}
+				{@const label = tileLabel(tile, grid)}
 				{@const legality = held.has(tile) ? tileLegality(state.board, tile) : undefined}
 				{@const note = held.has(tile) ? heldNote(tile) : undefined}
 				{#if playable.has(tile) && cell === null}
@@ -102,6 +95,14 @@
 					>
 						<span class="coord">{label}</span>
 					</div>
+				{:else if cell === "dead"}
+					<div
+						class="square turned"
+						aria-label={t("board.turnover", { tile: label })}
+						title={t("board.turnover", { tile: label })}
+					>
+						<span class="coord">{label}</span>
+					</div>
 				{:else if cell === "loose"}
 					<div class="square loose" class:pending={tile === pendingTile} aria-label={t("board.loose", { tile: label })}>
 						<span class="coord">{label}</span>
@@ -126,7 +127,7 @@
 		{#if borders.length > 0}
 			<svg
 				class="safe-borders"
-				viewBox={`0 0 ${BOARD_COLUMNS} ${BOARD_ROWS}`}
+				viewBox={`0 0 ${grid.columns} ${grid.rows}`}
 				preserveAspectRatio="none"
 				aria-hidden="true"
 			>
@@ -159,13 +160,13 @@
 		color: var(--ink-muted);
 	}
 	.numbers {
-		grid-template-columns: repeat(12, minmax(0, 1fr));
+		grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
 		padding: 0 2px;
 		align-items: end;
 		text-align: center;
 	}
 	.letters {
-		grid-template-rows: repeat(9, minmax(0, 1fr));
+		grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
 		padding: 2px 0;
 		align-items: center;
 	}
@@ -173,7 +174,7 @@
 	.board {
 		position: relative;
 		display: grid;
-		grid-template-columns: repeat(12, minmax(0, 1fr));
+		grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
 		gap: 2px;
 		padding: 2px;
 		background: var(--gap);
@@ -248,6 +249,17 @@
 	/* A loose tile is black with a light coordinate. */
 	.loose {
 		background: var(--loose);
+	}
+	/* A Lloyd's turnover tile: face down, hatched so it never reads as a chain or a loose tile. */
+	.turned {
+		background: repeating-linear-gradient(45deg, var(--gap) 0 3px, var(--loose) 3px 7px);
+	}
+	.turned .coord {
+		font-size: 11px;
+		font-weight: 600;
+		color: var(--on-loose);
+		background: var(--loose);
+		padding: 0 2px;
 	}
 	.loose .coord {
 		font-size: 11px;

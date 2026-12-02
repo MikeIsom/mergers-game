@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createTutorial } from "@boardgamers/protocol/tutorial";
-import { allTiles, CHAIN_IDS, viewFor, HIDDEN, chainSize, sharePrice, type Move } from "acquire-engine";
+import { allTiles, CHAIN_IDS, chainSize, GRIDS, HIDDEN, type Move, sharePrice, viewFor } from "acquire-engine";
 import { CHAPTERS, explanation, lesson, preparedPosition, type Chapter } from "./lessons.ts";
 import { langFor } from "../lib/format.ts";
 import { LOCALES } from "../lib/i18n.ts";
@@ -32,7 +32,7 @@ for (const chapter of CHAPTERS) {
 		const tiles = [
 			...state.pool,
 			...state.seats.flatMap((seat) => seat.hand),
-			...allTiles().filter((tile) => state.board[tile] !== null),
+			...allTiles(GRIDS.classic).filter((tile) => state.board[tile] !== null),
 		];
 		assert.equal(tiles.length, 108);
 		assert.equal(new Set(tiles).size, 108);
@@ -87,7 +87,7 @@ for (const chapter of CHAPTERS) {
 				assert.equal(state.seats[0]!.shares.festival, 1);
 				assert.equal(chainSize(state.board, "festival"), 0);
 				assert.equal(chainSize(state.board, "worldwide"), 5);
-				assert.equal(sharePrice("worldwide", 5), 600);
+				assert.equal(sharePrice({}, "worldwide", 5), 600);
 				assert.deepEqual(state.log.filter((entry) => entry.type === "bonuses").at(-1), {
 					type: "bonuses",
 					chain: "festival",

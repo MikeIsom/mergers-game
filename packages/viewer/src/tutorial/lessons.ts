@@ -4,10 +4,11 @@ import {
 	applyMove,
 	CHAIN_IDS,
 	currentSeat,
-	initGame,
-	parseTile,
 	type GameState,
+	GRIDS,
+	initGame,
 	type Move,
+	parseTile,
 	type Shares,
 } from "acquire-engine";
 import { langFor, type Lang } from "../lib/format.ts";
@@ -15,7 +16,7 @@ import type { Locale, MessageKey } from "../lib/i18n.ts";
 
 export const CHAPTERS = ["founding", "mergers", "scoring"] as const;
 export type Chapter = (typeof CHAPTERS)[number];
-const tile = (label: string) => parseTile(label)!;
+const tile = (label: string) => parseTile(label, GRIDS.classic)!;
 
 const EXPLANATIONS = {
 	founding: ["tiles", "tiers", "prices", "firstGrowth", "buyGrowth"],
@@ -75,7 +76,7 @@ export function preparedPosition(chapter: Chapter): GameState {
 		game.bank[chain] = 25 - game.seats.reduce((sum, seat) => sum + seat.shares[chain], 0);
 	}
 	const held = new Set(game.seats.flatMap((seat) => seat.hand));
-	game.pool = allTiles().filter((entry) => game.board[entry] === null && !held.has(entry));
+	game.pool = allTiles(GRIDS.classic).filter((entry) => game.board[entry] === null && !held.has(entry));
 	return game;
 }
 

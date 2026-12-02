@@ -23,9 +23,15 @@ export function buyStepAvailable(state: GameState): boolean {
 	if (state.options.stockSwap && active.length > 1 && active.some((chain) => state.bank[chain] > 0)) {
 		return true;
 	}
+	// Likewise a sale may be possible whenever a chain is active (rules.md §9.2).
+	if (state.options.stockSale && active.length > 0) {
+		return true;
+	}
 	const cashKnown = cashIsPublic(state.options);
 	return activeChains(state.board).some(
-		(chain) => state.bank[chain] > 0 && (!cashKnown || sharePrice(chain, chainSize(state.board, chain)) <= seat.cash)
+		(chain) =>
+			state.bank[chain] > 0 &&
+			(!cashKnown || sharePrice(state.options, chain, chainSize(state.board, chain)) <= seat.cash)
 	);
 }
 
@@ -98,7 +104,14 @@ function replaceDeadTiles(state: GameState): void {
 	for (;;) {
 		const dead = seat.hand.filter((tile) => tileLegality(state.board, tile) === "permanentlyUnplayable");
 		seat.hand = seat.hand.filter((tile) => !dead.includes(tile));
-		state.removed.push(...dead);
+		if (state.options.edition === "lloyds") {
+			// rules.md §17.1: turned face down onto its own square, where it joins nothing.
+			for (const tile of dead) {
+				state.board[tile] = "dead";
+			}
+		} else {
+			state.removed.push(...dead);
+		}
 		discarded.push(...dead);
 		const more = fillHand(state);
 		drawn += more;
@@ -143,7 +156,8 @@ function fillHand(state: GameState): number {
  * the turn on. Returns whether the game ended.
  */
 function finishTurn(state: GameState): boolean {
-	if (state.options.twoTiles && !state.options.deadDrawsReplaced) {
+	if ((state.options.twoTiles && !state.options.deadDrawsReplaced) || state.options.edition === "1962") {
+		// rules.md §17.3: in 1962 unplayable tiles stay in hand.
 		refillHand(state);
 	} else {
 		replaceDeadTiles(state);

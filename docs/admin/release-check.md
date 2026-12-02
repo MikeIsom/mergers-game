@@ -1,7 +1,22 @@
-# Acquire — 19 November 2026
+# Acquire — 21 November 2026
 
-BGS registration: `acquire`, version `1`. Release artifacts: engine `0.0.11`, viewer `0.0.22`.
+BGS registration: `acquire`, version `1`. Release artifacts: engine `0.0.12`, viewer `0.0.24`.
 Source: <https://github.com/boardgamers/mergers-game>. The live game is public; preserve its current visibility when updating.
+
+## Bot seats (21 November 2026)
+
+- Engine only. The wrapper exports `moveAI`, so the BGS installer enables bot seats for Acquire. A bot plays one turn per call, choosing each decision from its own player's view only (`viewFor`): opponents' hands, the draw order and private holdings are never used, and private holdings are estimated from the public log or, with a limited log, from the bank's public counts. Rules, options and saved games are unchanged; human moves and replays behave as before. `bot.spec.ts` checks legal play to the end under every option family, exact replay, and that disguising hidden information leaves every decision unchanged. Benchmark (`bot.bench.js`, 2–6 players across option sets): first or tied first in 46 of 48 games against random players and 90 of 96 against casual-style players; no rejected decisions; about 1.5 ms per decision. Strength against experienced human players is unmeasured.
+- `pnpm check` passed (298 engine and 76 viewer tests); the packed engine played a four-bot game to the end and replayed exactly. The benchmark is excluded from the package. Published source commit `480ad63`: uploaded engine `0.0.12` only (viewer stays `0.0.24`, options and CMS unchanged). The hosted archive matches the local tarball; apart from `engine.package`, the live metadata matches the pre-release snapshot and stays public with BGS version `1`. The installer then set `meta.bots: true`, which it does only after loading an engine that exports `moveAI`, and the public game info lists engine `0.0.12` with an unchanged achievement manifest. Deployment snapshots are ignored under `release/publish/20261121-015515-480ad63/`.
+
+## Endgame summary (21 November 2026)
+
+- Viewer only. Once a game has ended, a Game summary button under the final results opens a tabbed summary (overview, timeline, mergers, chains, stock) built from the game log. It is hidden during replay and never shown before the end, when holdings may be private or the log limited. Its strings are in all 17 catalogs. The summary was run on all 23 finished Acquire games on BGS: every player's money breakdown equals final cash and every stock flow matches final holdings, across limited logs, four hands, stock swaps, two-tile turns and 3–6 players.
+- `pnpm check` passed (295 engine and 76 viewer tests); browser checks passed 68 locale/viewport combinations and 23 integration scenarios; the built bundle was checked by hand on desktop and phone widths, including replay hiding the button. Published source commit `2e29fa3`: activated viewer `0.0.24` only (engine stays `0.0.11`, options and CMS unchanged). The final metadata remains public with BGS version `1`; apart from the viewer, every field matches the pre-release snapshot. Hosted JS and CSS bytes match local artifacts, and the public game info lists the new viewer. Deployment snapshots are ignored under `release/publish/20261121-013327-2e29fa3/`.
+
+## Merger tile confirmation (21 November 2026)
+
+- Viewer only. When undo is on and a tile placement would end it, because the tile merges chains and bonuses are paid, the viewer asks for confirmation first. This applies even when the placement is the turn's first move. It reuses the existing final-step warning text, and quiet placements are unchanged. The endgame summary added in the same source is only reachable from the local dev harness, not the shipped viewer. Its `summary.*` strings are in all 17 catalogs.
+- `pnpm check` passed (295 engine and 76 viewer tests); browser checks passed 68 locale/viewport combinations and 23 integration scenarios. Published source commit `e4aa122`: activated viewer `0.0.23` only (engine stays `0.0.11`, options and CMS unchanged). The final metadata remains public with BGS version `1`; apart from the viewer, every field matches the pre-release snapshot. Hosted JS and CSS bytes match local artifacts, and the public game info lists the new viewer. Deployment snapshots are ignored under `release/publish/20261121-012254-e4aa122/`.
 
 ## Merger order house rules (19 November 2026)
 

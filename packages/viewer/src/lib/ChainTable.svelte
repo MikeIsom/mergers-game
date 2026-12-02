@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { CHAIN_IDS, SAFE_SIZE, chainSize, sharePrice, type GameState } from "acquire-engine";
+	import { CHAIN_IDS, chainSize, gridOf, sharePrice, sharePurchaseLimit, type GameState } from "acquire-engine";
 	import ChainMark from "./ChainMark.svelte";
 	import { useStore } from "./store.svelte";
 
@@ -11,8 +11,19 @@
 		CHAIN_IDS.map((chain) => {
 			const size = chainSize(state.board, chain);
 			const held = seats.reduce((sum, seat) => sum + Math.max(0, state.seats[seat]!.shares[chain]), 0);
-			return { chain, size, price: size >= 2 ? sharePrice(chain, size) : undefined, bank: state.bank[chain], held };
+			return {
+				chain,
+				size,
+				price: size >= 2 ? sharePrice(state.options, chain, size) : undefined,
+				bank: state.bank[chain],
+				held,
+			};
 		})
+	);
+	const safe = $derived(gridOf(state.board).safe);
+	// rules.md §17.1: Lloyd's shows the bank's stock only up to the purchase limit.
+	const bankCap = $derived(
+		state.options.edition === "lloyds" && !state.ended ? sharePurchaseLimit(state.options) : undefined
 	);
 </script>
 
@@ -37,11 +48,15 @@
 							{#if row.size === 0}
 								{t("chains.notOnBoard")}
 							{:else}
-								{row.size}{#if row.size >= SAFE_SIZE}<span class="safe">{t("chains.safe")}</span>{/if}
+								{row.size}{#if row.size >= safe}<span class="safe">{t("chains.safe")}</span>{/if}
 							{/if}
 						</td>
 						<td class="num">{row.price === undefined ? "" : store.lang.money(row.price)}</td>
-						<td class="num">{store.lang.count(row.bank)}</td>
+						<td class="num"
+							>{bankCap !== undefined && row.bank >= bankCap
+								? `${store.lang.count(bankCap)}+`
+								: store.lang.count(row.bank)}</td
+						>
 						{#if seats.length > 0}<td class="num">{row.held}</td>{/if}
 					</tr>
 				{/each}

@@ -12,10 +12,12 @@ import {
 	startMerger,
 	survivorCandidates,
 } from "./merger.js";
+import { fundingShares, purchaseCost } from "./lloyds.js";
+import { maxStockSale, sellStock } from "./stock-sale.js";
 import { maxStockSwap, swapStock } from "./stock-swap.js";
 import { sharePrice } from "./prices.js";
 import { canAnnounce, endGame } from "./scoring.js";
-import { parseTile, tileLabel, type Tile } from "./tiles.js";
+import { gridOf, parseTile, tileLabel, type Tile } from "./tiles.js";
 import { afterPlacement, endTurn, enterBuyPhase } from "./turn.js";
 import { twoTileLimit, type TwoTileLimit } from "./two-tiles.js";
 import type { GameState, Move, Shares } from "./types.js";
@@ -79,26 +81,35 @@ export function sanitizeMove(state: GameState, raw: unknown, seat: number): Move
 		}
 		return { type: "swap", from: raw.from, to: raw.to, count: raw.count as number };
 	}
+	if (raw.type === "sell") {
+		if (!isChainId(raw.chain) || !Number.isInteger(raw.count) || (raw.count as number) < 1) {
+			throw new Error("Choose an active chain and a positive whole number of shares");
+		}
+		if ((raw.count as number) > maxStockSale(state, raw.chain)) {
+			throw new Error("You cannot sell that many shares now");
+		}
+		return { type: "sell", chain: raw.chain, count: raw.count as number };
+	}
 	if (raw.type !== state.phase) {
 		throw new Error(`Expected a "${state.phase}" move`);
 	}
 	switch (state.phase) {
 		case "place": {
-			const tile = parseTile(raw.tile);
+			const tile = parseTile(raw.tile, gridOf(state.board));
 			if (tile === undefined) {
 				throw new Error("Choose a tile such as 5C");
 			}
 			if (!state.seats[seat]!.hand.includes(tile)) {
-				throw new Error(`Tile ${tileLabel(tile)} is not in your hand`);
+				throw new Error(`Tile ${tileLabel(tile, gridOf(state.board))} is not in your hand`);
 			}
 			if (tileLegality(state.board, tile) !== "playable") {
-				throw new Error(`Tile ${tileLabel(tile)} cannot be played now`);
+				throw new Error(`Tile ${tileLabel(tile, gridOf(state.board))} cannot be played now`);
 			}
 			const limit = twoTileLimit(state, tile);
 			if (limit !== undefined) {
 				throw new Error(TWO_TILE_LIMIT_ERRORS[limit]);
 			}
-			return { type: "place", tile: tileLabel(tile) };
+			return { type: "place", tile: tileLabel(tile, gridOf(state.board)) };
 		}
 		case "found": {
 			if (!isChainId(raw.chain)) {
@@ -167,11 +178,19 @@ export function sanitizeMove(state: GameState, raw: unknown, seat: number): Move
 				}
 				shares[key] = n;
 				total += n;
-				cost += n * sharePrice(key, chainSize(state.board, key));
+				cost += n * sharePrice(state.options, key, chainSize(state.board, key));
 			}
 			const limit = sharePurchaseLimit(state.options);
 			if (total > limit) {
 				throw new Error(`You can buy at most ${limit} shares per turn`);
+			}
+			if (raw.give !== undefined) {
+				const entries = typeof raw.give === "object" && raw.give !== null ? Object.entries(raw.give) : [];
+				const [give, count] = entries.length === 1 ? entries[0]! : [];
+				if (!isChainId(give) || count !== fundingShares(state, seat, shares, give)) {
+					throw new Error("That trade is not allowed: give only the shares of one chain needed to afford the purchase");
+				}
+				return { type: "buy", shares, give: { [give]: count } };
 			}
 			if (cost > state.seats[seat]!.cash) {
 				throw new Error("You cannot afford those shares");
@@ -254,7 +273,7 @@ function perform(state: GameState, move: Move, seat: number, auto: boolean): voi
 	state.log.push({ type: "move", seat, move, ...(auto ? { auto: true as const } : {}) });
 	switch (move.type) {
 		case "place":
-			placeTile(state, parseTile(move.tile)!);
+			placeTile(state, parseTile(move.tile, gridOf(state.board))!);
 			break;
 		case "announce":
 			state.endAnnounced = seat;
@@ -280,8 +299,11 @@ function perform(state: GameState, move: Move, seat: number, auto: boolean): voi
 		case "swap":
 			swapStock(state, move.from, move.to, move.count);
 			break;
+		case "sell":
+			sellStock(state, move.chain, move.count);
+			break;
 		case "buy":
-			buyShares(state, move.shares);
+			buyShares(state, move.shares, move.give);
 			endTurn(state);
 			break;
 	}
@@ -322,22 +344,41 @@ function foundChain(state: GameState, chain: ChainId): void {
 		state.board[t] = chain;
 	}
 	state.pendingTile = null;
-	const bonus = state.bank[chain] > 0;
+	const size = chainSize(state.board, chain);
+	// rules.md §6 and §17: 1962 gives no founder's share; Lloyd's pays its price when none is left.
+	const bonus = state.options.edition !== "1962" && state.bank[chain] > 0;
 	if (bonus) {
 		state.bank[chain] -= 1;
 		state.seats[state.activeSeat]!.shares[chain] += 1;
 	}
-	state.log.push({ type: "founded", seat: state.activeSeat, chain, size: chainSize(state.board, chain), bonus });
+	if (!bonus && state.options.edition === "lloyds") {
+		const cash = sharePrice(state.options, chain, size);
+		state.seats[state.activeSeat]!.cash += cash;
+		state.log.push({ type: "founded", seat: state.activeSeat, chain, size, bonus, cash });
+		return;
+	}
+	state.log.push({ type: "founded", seat: state.activeSeat, chain, size, bonus });
 }
 
 /** rules.md §9: prices are fixed for the whole buy phase. */
-function buyShares(state: GameState, shares: Partial<Shares>): void {
+function buyShares(state: GameState, shares: Partial<Shares>, give?: Partial<Shares>): void {
 	const seat = state.seats[state.activeSeat]!;
 	let cost = 0;
 	for (const [chain, count] of Object.entries(shares) as [ChainId, number][]) {
-		cost += count * sharePrice(chain, chainSize(state.board, chain));
+		cost += count * sharePrice(state.options, chain, chainSize(state.board, chain));
 		state.bank[chain] -= count;
 		seat.shares[chain] += count;
+	}
+	if (give) {
+		// rules.md §17.1: the given shares count toward the price at their current value.
+		const gaveValue = purchaseCost(state, give);
+		for (const [chain, count] of Object.entries(give) as [ChainId, number][]) {
+			seat.shares[chain] -= count;
+			state.bank[chain] += count;
+		}
+		seat.cash -= cost - gaveValue;
+		state.log.push({ type: "bought", seat: state.activeSeat, shares, cost: cost - gaveValue, gave: give, gaveValue });
+		return;
 	}
 	seat.cash -= cost;
 	state.log.push({ type: "bought", seat: state.activeSeat, shares, cost });

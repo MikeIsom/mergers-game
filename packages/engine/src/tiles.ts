@@ -1,59 +1,93 @@
-import { BOARD_COLUMNS, BOARD_ROWS, TILE_COUNT } from "./config.js";
-
-// A tile is its square's index: (column - 1) * 9 + row. Ascending index is the rules.md §3.3
+// A tile is its square's index: (column - 1) * rows + row. Ascending index is the rules.md §3.3
 // board order (by number, then letter), so "lowest tile" is the smallest index.
 export type Tile = number;
 
-const ROW_LETTERS = "ABCDEFGHI";
-
-export function tileColumn(tile: Tile): number {
-	return Math.floor(tile / BOARD_ROWS) + 1;
+/** A board's shape and the chain sizes that scale with it (rules.md §1, §15 boardSize). */
+export interface Grid {
+	columns: number;
+	rows: number;
+	/** A chain this size or larger is safe. */
+	safe: number;
+	/** The default chain size that lets the game end. */
+	end: number;
 }
 
-export function tileRow(tile: Tile): number {
-	return tile % BOARD_ROWS;
+/** Every supported board, by tile count: each count names exactly one shape. */
+export const GRIDS = {
+	classic: { columns: 12, rows: 9, safe: 11, end: 41 },
+	square: { columns: 10, rows: 10, safe: 10, end: 38 },
+	small: { columns: 10, rows: 8, safe: 9, end: 31 },
+	large: { columns: 14, rows: 10, safe: 13, end: 50 },
+} as const satisfies Record<string, Grid>;
+
+export type GridName = keyof typeof GRIDS;
+
+const BY_COUNT = new Map<number, Grid>(Object.values(GRIDS).map((grid) => [grid.columns * grid.rows, grid]));
+
+/** The grid of a board, from its length (a state's board, or any per-square array). */
+export function gridOf(board: { length: number }): Grid {
+	const grid = BY_COUNT.get(board.length);
+	if (!grid) {
+		throw new Error(`No board has ${board.length} squares`);
+	}
+	return grid;
 }
 
-export function tileLabel(tile: Tile): string {
-	return `${tileColumn(tile)}${ROW_LETTERS[tileRow(tile)]}`;
+const ROW_LETTERS = "ABCDEFGHIJ";
+
+export function tileColumn(tile: Tile, grid: Grid): number {
+	return Math.floor(tile / grid.rows) + 1;
 }
 
-export function parseTile(label: unknown): Tile | undefined {
+export function tileRow(tile: Tile, grid: Grid): number {
+	return tile % grid.rows;
+}
+
+export function tileLabel(tile: Tile, grid: Grid): string {
+	return `${tileColumn(tile, grid)}${ROW_LETTERS[tileRow(tile, grid)]}`;
+}
+
+export function parseTile(label: unknown, grid: Grid): Tile | undefined {
 	if (typeof label !== "string") {
 		return undefined;
 	}
-	const match = /^([1-9]|1[0-2])([A-I])$/.exec(label);
+	const match = /^([1-9]|1[0-9])([A-J])$/.exec(label);
 	if (!match) {
 		return undefined;
 	}
-	return (Number(match[1]) - 1) * BOARD_ROWS + ROW_LETTERS.indexOf(match[2]!);
+	const column = Number(match[1]);
+	const row = ROW_LETTERS.indexOf(match[2]!);
+	if (column > grid.columns || row >= grid.rows) {
+		return undefined;
+	}
+	return (column - 1) * grid.rows + row;
 }
 
-export function isTile(value: unknown): value is Tile {
-	return Number.isInteger(value) && (value as number) >= 0 && (value as number) < TILE_COUNT;
+export function isTile(value: unknown, grid: Grid): value is Tile {
+	return Number.isInteger(value) && (value as number) >= 0 && (value as number) < grid.columns * grid.rows;
 }
 
-export function neighbours(tile: Tile): Tile[] {
-	const column = tileColumn(tile);
-	const row = tileRow(tile);
+export function neighbours(tile: Tile, grid: Grid): Tile[] {
+	const column = tileColumn(tile, grid);
+	const row = tileRow(tile, grid);
 	const result: Tile[] = [];
 	if (column > 1) {
-		result.push(tile - BOARD_ROWS);
+		result.push(tile - grid.rows);
 	}
-	if (column < BOARD_COLUMNS) {
-		result.push(tile + BOARD_ROWS);
+	if (column < grid.columns) {
+		result.push(tile + grid.rows);
 	}
 	if (row > 0) {
 		result.push(tile - 1);
 	}
-	if (row < BOARD_ROWS - 1) {
+	if (row < grid.rows - 1) {
 		result.push(tile + 1);
 	}
 	return result;
 }
 
-export function allTiles(): Tile[] {
-	return Array.from({ length: TILE_COUNT }, (_, tile) => tile);
+export function allTiles(grid: Grid): Tile[] {
+	return Array.from({ length: grid.columns * grid.rows }, (_, tile) => tile);
 }
 
 export function sortTiles(tiles: Tile[]): Tile[] {

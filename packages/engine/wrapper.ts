@@ -1,3 +1,5 @@
+import { playBotTurn } from "./src/bot-turn.js";
+import { mctsMove } from "./src/mcts.js";
 import { applyTurnRequest, earnedTimeIncrements, isTurnRequest } from "./src/turn-draft.js";
 import { visibleLog } from "./src/limited-log.js";
 import { applyMove, currentSeat, dropPlayerSeats } from "./src/moves.js";
@@ -37,6 +39,15 @@ export function move(data: GameState, mv: unknown, player: number): GameState {
 	}
 	// mv is untrusted JSON from the network; applyMove validates it before any mutation.
 	return applyMove(data, mv, seat);
+}
+
+/**
+ * BGS bot seats: plays `player`'s decisions until another player must act or the turn passes,
+ * each chosen by the search bot from the player's own view, so hidden hands, holdings and draws
+ * stay unused.
+ */
+export function moveAI(data: GameState, player: number): GameState {
+	return playBotTurn(data, player, (view, owner) => mctsMove(view, owner));
 }
 
 export function ended(data: GameState): boolean {
@@ -89,8 +100,11 @@ export function logSlice(
 	const log = visibleLog(data);
 	// Summaries must use the same filtered history: a visible turn can follow hidden moves.
 	const shown = { ...data, log };
+	// Entries are masked as a spectator sees them, so every player gets the same log and none
+	// carries a secret: Lloyd's purchases and the 1962 deal (rules.md §13, §17).
+	const masked = viewFor(data, undefined).log;
 	return {
-		log: log.slice(start, end + 1).map((entry, i) => ({
+		log: masked.slice(start, end + 1).map((entry, i) => ({
 			...entry,
 			simple: simpleLineAt(shown, start + i),
 		})),

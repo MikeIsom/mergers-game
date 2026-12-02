@@ -3,8 +3,10 @@ import { CHAIN_IDS, type ChainId } from "./config.js";
 import { merger } from "./merger.js";
 import { currentSeat, sanitizeMove } from "./moves.js";
 import { sharePurchaseLimit } from "./options.js";
+import { fundingShares } from "./lloyds.js";
+import { maxStockSale } from "./stock-sale.js";
 import { maxStockSwap } from "./stock-swap.js";
-import { tileLabel } from "./tiles.js";
+import { gridOf, tileLabel } from "./tiles.js";
 import type { GameState, Move, Shares } from "./types.js";
 
 function buyCombinations(chains: ChainId[], limit: number): Partial<Shares>[] {
@@ -47,7 +49,9 @@ function phaseCandidates(state: GameState): Move[] {
 		case "place":
 			return [
 				{ type: "pass" },
-				...state.seats[state.activeSeat]!.hand.map((tile): Move => ({ type: "place", tile: tileLabel(tile) })),
+				...state.seats[state.activeSeat]!.hand.map(
+					(tile): Move => ({ type: "place", tile: tileLabel(tile, gridOf(state.board)) })
+				),
 			];
 		case "found":
 			return CHAIN_IDS.map((chain) => ({ type: "found", chain }));
@@ -73,16 +77,27 @@ function phaseCandidates(state: GameState): Move[] {
 		}
 		case "buy": {
 			const active = activeChains(state.board);
-			const moves: Move[] = buyCombinations(active, sharePurchaseLimit(state.options)).map((shares) => ({
-				type: "buy",
-				shares,
-			}));
+			const combinations = buyCombinations(active, sharePurchaseLimit(state.options));
+			const moves: Move[] = combinations.map((shares) => ({ type: "buy", shares }));
+			for (const shares of state.options.edition === "lloyds" ? combinations : []) {
+				for (const give of active) {
+					const count = fundingShares(state, state.activeSeat, shares, give);
+					if (count !== undefined) {
+						moves.push({ type: "buy", shares, give: { [give]: count } });
+					}
+				}
+			}
 			for (const from of active) {
 				for (const to of active) {
 					const max = maxStockSwap(state, from, to);
 					for (let count = 1; count <= max; count++) {
 						moves.push({ type: "swap", from, to, count });
 					}
+				}
+			}
+			for (const chain of active) {
+				for (let count = 1; count <= maxStockSale(state, chain); count++) {
+					moves.push({ type: "sell", chain, count });
 				}
 			}
 			return moves;

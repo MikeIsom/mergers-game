@@ -1,6 +1,6 @@
 import { connectedLoose, placementEffect, tileLegality, chainSize } from "./board.js";
 import { startMerger } from "./merger.js";
-import { tileColumn } from "./tiles.js";
+import { gridOf, tileColumn } from "./tiles.js";
 import { afterPlacement, drawTile } from "./turn.js";
 import type { BankHolding, GameState } from "./types.js";
 
@@ -27,7 +27,7 @@ export function bankHolding(state: GameState, fate: "wait" | "setAside"): Omit<B
 	} else {
 		state.removed.push(tile);
 	}
-	return { tile, shares: tileColumn(tile) };
+	return { tile, shares: tileColumn(tile, gridOf(state.board)) };
 }
 
 /**

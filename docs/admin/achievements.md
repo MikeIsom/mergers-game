@@ -11,7 +11,7 @@ No viewer or CMS changes are required.
 The authoritative manifest is `achievementDefinitions()` in
 [`packages/engine/src/achievements.ts`](../../packages/engine/src/achievements.ts),
 exported by the BGS wrapper. IDs are game-local, stable lowercase hyphenated strings;
-never repurpose them. Revision is **1**. Definition changes require a revision bump.
+never repurpose them. Revision is **3**. Definition changes require a revision bump.
 
 | ID                      | Requirement in a completed game                                                        |
 | ----------------------- | -------------------------------------------------------------------------------------- |
@@ -32,6 +32,26 @@ never repurpose them. Revision is **1**. Definition changes require a revision b
 | `luxury-investor`       | One seat sells at least 10 Imperial or 10 Continental shares at final scoring          |
 | `thirty-thousand`       | One seat finishes with at least $30,000 settled cash                                   |
 | `fifty-thousand`        | One seat finishes with at least $50,000 settled cash                                   |
+
+Revision 3 (unreleased) adds these nine definitions; the earlier 17 are unchanged:
+
+| ID                        | Requirement in a completed game                                       |
+| ------------------------- | --------------------------------------------------------------------- |
+| `win-1962`                | Win under the 1962 edition (`edition: "1962"`)                        |
+| `win-lloyds`              | Win under Lloyd's rules (`edition: "lloyds"`)                         |
+| `win-2016`                | Win under the 2016 edition (`edition: "2016"`)                        |
+| `win-large-board`         | Win on the large 14×10 board (`boardSize: "large"`)                   |
+| `refound-chain`           | One internal seat founds the same chain twice (after it went defunct) |
+| `four-chain-merger`       | Personally merge four chains with one tile; bank tiles excluded       |
+| `thirteen-share-investor` | One seat sells at least 13 shares of one chain at final scoring       |
+| `seventy-thousand`        | One seat finishes with at least $70,000 settled cash                  |
+| `hundred-thousand`        | One seat finishes with at least $100,000 settled cash                 |
+
+Edition and board victories read the game's normalized options, so the 1976 rules and the
+classic and small boards earn none of them. Upgrades also earn their lower tiers (a
+four-chain merger is a three-chain merger; 13 shares are also 10). Thirteen shares fit every
+supply, including 1962's smallest chain (22). The manifest order places each new
+definition beside its relatives; IDs, not positions, are stable.
 
 Revision 2 (engine `0.0.10`) replaces the original text marks with 17 published,
 asset-backed illustrations. See the [artwork activation receipt](achievement-activation-0.0.10.json)

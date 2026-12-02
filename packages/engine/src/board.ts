@@ -1,5 +1,5 @@
-import { CHAIN_IDS, END_SIZE, SAFE_SIZE, type ChainId } from "./config.js";
-import { neighbours, type Tile } from "./tiles.js";
+import { CHAIN_IDS, type ChainId } from "./config.js";
+import { gridOf, neighbours, type Tile } from "./tiles.js";
 import { blockedThisTurn } from "./two-tiles.js";
 import type { Cell, GameState } from "./types.js";
 
@@ -20,12 +20,12 @@ export function activeChains(board: Cell[]): ChainId[] {
 }
 
 export function isSafe(board: Cell[], chain: ChainId): boolean {
-	return chainSize(board, chain) >= SAFE_SIZE;
+	return chainSize(board, chain) >= gridOf(board).safe;
 }
 
 /** rules.md §5.1: what placing this tile on the current board would do. */
 export function placementEffect(board: Cell[], tile: Tile): Placement {
-	const adjacent = neighbours(tile).map((t) => board[t] ?? null);
+	const adjacent = neighbours(tile, gridOf(board)).map((t) => board[t] ?? null);
 	const chains = CHAIN_IDS.filter((chain) => adjacent.includes(chain));
 	if (chains.length >= 2) {
 		return { kind: "merge", chains };
@@ -61,7 +61,7 @@ export function connectedLoose(board: Cell[], tile: Tile): Tile[] {
 	const frontier = [tile];
 	while (frontier.length > 0) {
 		const current = frontier.pop()!;
-		for (const next of neighbours(current)) {
+		for (const next of neighbours(current, gridOf(board))) {
 			if (board[next] === "loose" && !group.has(next)) {
 				group.add(next);
 				frontier.push(next);
@@ -72,7 +72,7 @@ export function connectedLoose(board: Cell[], tile: Tile): Tile[] {
 }
 
 /** rules.md §11.1: any chain has reached the end size (§15 endSize), or every active chain is safe. */
-export function endConditionHolds(board: Cell[], endSize = END_SIZE): boolean {
+export function endConditionHolds(board: Cell[], endSize: number): boolean {
 	const chains = activeChains(board);
 	if (chains.some((chain) => chainSize(board, chain) >= endSize)) {
 		return true;

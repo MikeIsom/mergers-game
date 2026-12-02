@@ -11,6 +11,9 @@ export * from "./src/merger.js";
 export * from "./src/scoring.js";
 export * from "./src/net-worth.js";
 export { stockSwapsRemaining, stockSwapCost, maxStockSwap } from "./src/stock-swap.js";
+export { maxStockSale } from "./src/stock-sale.js";
+export * from "./src/rules.js";
+export { fundingShares, purchaseCost } from "./src/lloyds.js";
 export * from "./src/bank.js";
 export * from "./src/options.js";
 export * from "./src/autoplay.js";
@@ -27,3 +30,5 @@ export {
 	type TwoTileLimit,
 } from "./src/two-tiles.js";
 export { draftCanContinue } from "./src/turn-draft.js";
+export { botMove } from "./src/bot.js";
+export { playBotTurn } from "./src/bot-turn.js";

@@ -2,24 +2,25 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
 	allTiles,
-	CHAIN_IDS,
 	applyMove,
+	CHAIN_IDS,
 	currentSeat,
+	type GameState,
+	GRIDS,
 	initGame,
 	legalMoves,
 	parseTile,
 	sharePrice,
-	type GameState,
 } from "acquire-engine";
 import { stripSecret } from "acquire-engine/wrapper";
 import { preparedPosition } from "../tutorial/lessons.ts";
 import { mergerPreview } from "./mergerPreview.ts";
 
-const tile = (label: string) => parseTile(label)!;
+const tile = (label: string) => parseTile(label, GRIDS.classic)!;
 
 function conservePosition(state: GameState) {
 	const held = new Set(state.seats.flatMap((seat) => seat.hand));
-	state.pool = allTiles().filter((tile) => state.board[tile] === null && !held.has(tile));
+	state.pool = allTiles(GRIDS.classic).filter((tile) => state.board[tile] === null && !held.has(tile));
 	for (const chain of CHAIN_IDS) {
 		state.bank[chain] = 25 - state.seats.reduce((sum, seat) => sum + seat.shares[chain], 0);
 	}
@@ -89,7 +90,7 @@ test("public merger previews match actual completion across multi-chain, bank an
 			if (preview && result) {
 				assert.equal(preview.chain, result.survivor);
 				assert.equal(preview.size, result.size);
-				assert.equal(preview.price, sharePrice(result.survivor, result.size));
+				assert.equal(preview.price, sharePrice({}, result.survivor, result.size));
 				comparisons++;
 			}
 		}

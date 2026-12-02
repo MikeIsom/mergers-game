@@ -27,7 +27,11 @@ export function stockSwapsRemaining(state: GameState): number {
 
 /** Positive means paying the bank; negative means receiving cash from it. */
 export function stockSwapCost(state: GameState, from: ChainId, to: ChainId, count: number): number {
-	return count * (sharePrice(to, chainSize(state.board, to)) - sharePrice(from, chainSize(state.board, from)));
+	return (
+		count *
+		(sharePrice(state.options, to, chainSize(state.board, to)) -
+			sharePrice(state.options, from, chainSize(state.board, from)))
+	);
 }
 
 export function maxStockSwap(state: GameState, from: ChainId, to: ChainId): number {

@@ -1,7 +1,7 @@
 import { activeChains, playableTiles } from "./board.js";
 import { CHAIN_IDS } from "./config.js";
 import { merger, survivorCandidates } from "./merger.js";
-import { sortTiles, tileLabel } from "./tiles.js";
+import { gridOf, sortTiles, tileLabel } from "./tiles.js";
 import type { GameState, Move } from "./types.js";
 
 /** rules.md §16: the decision a dropped seat makes in the current phase. Never announces. */
@@ -9,7 +9,7 @@ export function defaultMove(state: GameState, seat: number): Move {
 	switch (state.phase) {
 		case "place": {
 			const [tile] = sortTiles(playableTiles(state, seat));
-			return tile === undefined ? { type: "pass" } : { type: "place", tile: tileLabel(tile) };
+			return tile === undefined ? { type: "pass" } : { type: "place", tile: tileLabel(tile, gridOf(state.board)) };
 		}
 		case "found": {
 			const active = activeChains(state.board);

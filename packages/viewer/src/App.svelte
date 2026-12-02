@@ -10,7 +10,7 @@
 	import PriceTable from "./lib/PriceTable.svelte";
 	import Status from "./lib/Status.svelte";
 	import type { ViewerStore } from "./lib/store.svelte";
-	import { tileLabel } from "acquire-engine";
+	import { gridOf, tileLabel } from "acquire-engine";
 
 	let { store }: { store: ViewerStore } = $props();
 </script>
@@ -42,7 +42,7 @@
 					<Board
 						{state}
 						selected={store.selected}
-						onplace={(tile) => store.send({ type: "place", tile: tileLabel(tile) })}
+						onplace={(tile) => store.send({ type: "place", tile: tileLabel(tile, gridOf(state.board)) })}
 					/>
 				</div>
 				<div class="players">

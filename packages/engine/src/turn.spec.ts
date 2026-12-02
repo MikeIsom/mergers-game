@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { activeChains, chainSize } from "./board.js";
 import { applyMove } from "./moves.js";
-import { tileLabel } from "./tiles.js";
+import { GRIDS, tileLabel } from "./tiles.js";
 import { chainAt, checkInvariants, row, scenario, t } from "./test/helpers.js";
 import type { GameState } from "./types.js";
 
@@ -154,7 +154,14 @@ test("§5.3 drawn tiles that are already dead are discarded and replaced at once
 	const state = scenario({ board: SAFE_PAIR, hands: [["1B", "10G"], ["9G"]], poolTop: pool });
 	play(state, 0, place("10G"));
 	play(state, 0, buy());
-	assert.deepEqual(state.seats[0]!.hand.map(tileLabel).sort(), ["12D", "12E", "12F", "12G", "12H", "12I"]);
+	assert.deepEqual(state.seats[0]!.hand.map((tile) => tileLabel(tile, GRIDS.classic)).sort(), [
+		"12D",
+		"12E",
+		"12F",
+		"12G",
+		"12H",
+		"12I",
+	]);
 	assert.deepEqual(
 		state.log.filter((e) => e.type === "discarded" || e.type === "drew"),
 		[
@@ -361,5 +368,5 @@ test("§5.2 placing a tile and founding never lets more than 7 chains exist", ()
 	const state = scenario({ board: { ...SEVEN_CHAINS, "1G": "loose" }, hands: [["1H"], ["12I"]] });
 	assert.equal(activeChains(state.board).length, 7);
 	assert.equal(state.phase, "buy");
-	assert.equal(tileLabel(state.seats[0]!.hand[0]!), "1H");
+	assert.equal(tileLabel(state.seats[0]!.hand[0]!, GRIDS.classic), "1H");
 });

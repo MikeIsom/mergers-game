@@ -1,11 +1,19 @@
 #!/usr/bin/env python3
-"""Original Acquire achievement compositions; Pillow 11.3.0, CairoSVG 2.8.2."""
+"""Original Acquire achievement compositions; Pillow 11.3.0, CairoSVG 2.8.2.
+
+Without a system Cairo library, unchanged SVGs keep their published PNGs and new or
+changed ones are rendered by Playwright Chromium (scripts/render-achievement-art.mjs).
+"""
 from pathlib import Path
 import hashlib
 import io
 import json
 import math
-import cairosvg
+import subprocess
+try:
+    import cairosvg
+except (ImportError, OSError):
+    cairosvg = None
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,8 +53,16 @@ def arrow(x, y, length=30):
     return path(f'M{x} {y} h{length} m-9 -7 9 7 -9 7', GOLD, 5)
 
 
-def label(text, x, y, size=24):
-    return f'<text x="{x}" y="{y}" text-anchor="middle" fill="{CREAM}" font-family="DejaVu Sans" font-size="{size}" font-weight="bold">{text}</text>'
+def label(text, x, y, size=24, fill=CREAM, font='DejaVu Sans'):
+    return f'<text x="{x}" y="{y}" text-anchor="middle" fill="{fill}" font-family="{font}" font-size="{size}" font-weight="bold">{text}</text>'
+
+
+# Revision 3 numerals name fallbacks for renderers without DejaVu Sans.
+FONTS = 'DejaVu Sans, Verdana, sans-serif'
+
+
+def ribbon(text, size=22):
+    return f'<path d="M50 191 H206 L196 207 L206 223 H50 L60 207Z" fill="{GOLD}" stroke="{NAVY}" stroke-width="3"/>' + label(text, 128, 207+size*0.36, size, NAVY, FONTS)
 
 
 def tray(x=84, y=197, w=90):
@@ -111,21 +127,69 @@ for x in [85, 139]:
     ART['fifty-thousand'] += rect(x, 159, 43, 24, GREEN) + path(f'M{x+21} 161 V181', CREAM, 5)
 ART['fifty-thousand'] += path('M177 203 l7 7 15 -18', GREEN, 6) + label('50k', 125, 232, 22)
 
-manifest = {'game': 'acquire', 'engineVersion': '0.0.10', 'revision': 2,
+# Revision 3: edition and big-board victories share a crowned board and a named ribbon.
+for id, text, size in [('win-1962', '1962', 22), ('win-lloyds', 'LLOYD&#8217;S', 18), ('win-2016', '2016', 22)]:
+    ART[id] = crown(104, 20) + board(78, 62, 100) + path('M70 180 Q40 150 50 100 M186 180 Q216 150 206 100') + ribbon(text, size)
+ART['win-large-board'] = crown(104, 20) + board(88, 72, 80)
+for x, y, dx, dy in [(78, 62, -1, -1), (178, 62, 1, -1), (78, 162, -1, 1), (178, 162, 1, 1)]:
+    ART['win-large-board'] += path(f'M{x} {y} l{dx*18} {dy*18} m0 {-dy*11} v{dy*11} h{-dx*11}', GOLD, 5)
+ART['win-large-board'] += ribbon('14&#215;10', 20)
+# The same chain founded again: a faded former tower, then the reopened one.
+ART['refound-chain'] = board(82, 30, 92)
+for x, opacity in [(56, '0.35'), (156, '1')]:
+    ART['refound-chain'] += f'<g opacity="{opacity}">' + rect(x-5, 204, 48, 12, CREAM) + rect(x, 142, 38, 62, CYAN) + path(f'M{x+9} 152 v42 M{x+28} 152 v42', CREAM, 4) + '</g>'
+ART['refound-chain'] += arrow(106, 176, 36)
+ART['four-chain-merger'] = ART['three-chain-merger'] + rect(174, 64, 40, 31, GOLD) + path('M180 88 l20 -16 M192 91 l16 -12', NAVY, 3) + path('M195 102 L141 151', GOLD, 5)
+ART['thirteen-share-investor'] = board(89, 28, 78)
+for i in range(4):
+    ART['thirteen-share-investor'] += cert(45+i*8, 145-i*8, ORANGE, 43, 55)
+ART['thirteen-share-investor'] += f'<circle cx="80" cy="186" r="8" fill="{GOLD}" stroke="{NAVY}" stroke-width="3"/>'
+ART['thirteen-share-investor'] += label('13', 86, 222, 23, CREAM, FONTS) + arrow(113, 160, 30) + rect(155, 147, 46, 27, GREEN) + tray(150, 193, 59)
+ART['seventy-thousand'] = rect(62, 37, 142, 176, '#587381', 12) + rect(77, 49, 112, 146, NAVY, 6) + board(91, 57, 84) + path('M60 60 L31 80 V183 L60 206Z', CREAM, 7)
+for x in [82, 116, 150]:
+    ART['seventy-thousand'] += rect(x, 159, 34, 24, GREEN) + path(f'M{x+17} 161 V181', CREAM, 5)
+ART['seventy-thousand'] += path('M177 203 l7 7 15 -18', GREEN, 6) + label('70k', 125, 232, 22, CREAM, FONTS)
+ART['hundred-thousand'] = rect(62, 37, 142, 176, '#587381', 12) + rect(77, 49, 112, 146, NAVY, 6) + board(98, 54, 70) + path('M60 60 L31 80 V183 L60 206Z', CREAM, 7)
+for x, y in [(84, 172), (117, 172), (150, 172), (100, 157), (133, 157), (117, 142)]:
+    ART['hundred-thousand'] += rect(x, y, 31, 14, GOLD, 2)
+ART['hundred-thousand'] += path('M177 203 l7 7 15 -18', GREEN, 6) + label('100k', 125, 232, 20, CREAM, FONTS)
+
+ORDER = ['win', 'win-2-players', 'win-3-players', 'win-4-players', 'win-5-players', 'win-6-players', 'team-win',
+         'four-hands-win', 'win-1962', 'win-lloyds', 'win-2016', 'win-large-board', 'found-three-chains',
+         'refound-chain', 'make-merger', 'three-chain-merger', 'four-chain-merger', 'trade-six-shares',
+         'ten-share-investor', 'thirteen-share-investor', 'three-chain-portfolio', 'luxury-investor',
+         'thirty-thousand', 'fifty-thousand', 'seventy-thousand', 'hundred-thousand']
+ART = {id: ART[id] for id in ORDER}
+ENGINE = json.loads((ROOT / 'packages/engine/package.json').read_text())['version']
+try:
+    PUBLISHED = {a['id']: a for a in json.loads((OUT / 'manifest.json').read_text())['assets']}
+except FileNotFoundError:
+    PUBLISHED = {}
+
+manifest = {'game': 'acquire', 'engineVersion': ENGINE, 'revision': 3,
             'pictogram': {'path': 'docs/admin/pictogram.svg', 'sha256': hashlib.sha256(SOURCE.read_bytes()).hexdigest()},
             'license': 'AGPL-3.0-only', 'assets': []}
-images = []
+pending = []
 for id, composition in ART.items():
     key = 'achievement-'+id
     svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="512" height="512"><title>Acquire: {id}</title><circle cx="128" cy="128" r="125" fill="{NAVY}" stroke="{GOLD}" stroke-width="4"/>{composition}</svg>\n'
-    (OUT / (key+'.svg')).write_text(svg)
-    png = cairosvg.svg2png(bytestring=svg.encode(), output_width=512, output_height=512)
-    (OUT / (key+'.png')).write_bytes(png)
+    (OUT / (key+'.svg')).write_text(svg, newline='\n')
+    svg_hash = hashlib.sha256(svg.encode()).hexdigest()
+    if cairosvg:
+        (OUT / (key+'.png')).write_bytes(cairosvg.svg2png(bytestring=svg.encode(), output_width=512, output_height=512))
+    elif not (PUBLISHED.get(id, {}).get('svgSha256') == svg_hash and (OUT / (key+'.png')).exists()):
+        pending.append(str(OUT / (key+'.svg')))
+    manifest['assets'].append({'id': id, 'key': key, 'svg': key+'.svg', 'png': key+'.png', 'width': 512, 'height': 512, 'svgSha256': svg_hash})
+if pending:
+    subprocess.run(['node', str(ROOT / 'scripts/render-achievement-art.mjs'), *pending], check=True, cwd=ROOT)
+images = []
+for asset in manifest['assets']:
+    png = (OUT / asset['png']).read_bytes()
+    asset['pngSha256'] = hashlib.sha256(png).hexdigest()
     images.append(Image.open(io.BytesIO(png)).convert('RGBA'))
-    manifest['assets'].append({'id': id, 'key': key, 'svg': key+'.svg', 'png': key+'.png', 'width': 512, 'height': 512, 'svgSha256': hashlib.sha256(svg.encode()).hexdigest(), 'pngSha256': hashlib.sha256(png).hexdigest()})
-(OUT / 'manifest.json').write_text(json.dumps(manifest, indent='\t')+'\n')
+(OUT / 'manifest.json').write_text(json.dumps(manifest, indent='\t')+'\n', newline='\n')
 for size in [32, 48, 64, 160]:
-    sheet = Image.new('RGB', (1000, 17*(size+18)), '#ffffff')
+    sheet = Image.new('RGB', (1000, len(ART)*(size+18)), '#ffffff')
     draw = ImageDraw.Draw(sheet)
     for row, ((id,_), im) in enumerate(zip(ART.items(), images)):
         y = row*(size+18)

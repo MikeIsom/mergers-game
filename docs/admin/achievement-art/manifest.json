@@ -1,7 +1,7 @@
 {
 	"game": "acquire",
-	"engineVersion": "0.0.10",
-	"revision": 2,
+	"engineVersion": "0.0.12",
+	"revision": 3,
 	"pictogram": {
 		"path": "docs/admin/pictogram.svg",
 		"sha256": "ee0d26ee761393cdce8735ac5499201217e98b7d024f53382ff09173be0f1e91"
@@ -89,6 +89,46 @@
 			"pngSha256": "b25f2a433a6ae3206ad40144956c4234df42ec276576e774849460c7c2de60f5"
 		},
 		{
+			"id": "win-1962",
+			"key": "achievement-win-1962",
+			"svg": "achievement-win-1962.svg",
+			"png": "achievement-win-1962.png",
+			"width": 512,
+			"height": 512,
+			"svgSha256": "be732077035dd066826a9551e4d54f5d237309fa77e5220f38a99e0e0d031c69",
+			"pngSha256": "c0682277763dcbf285d12a381f186c955968d3cb81e71106bdccb59b751ec4dc"
+		},
+		{
+			"id": "win-lloyds",
+			"key": "achievement-win-lloyds",
+			"svg": "achievement-win-lloyds.svg",
+			"png": "achievement-win-lloyds.png",
+			"width": 512,
+			"height": 512,
+			"svgSha256": "4ed3a030cd954c29bed12ddf398468cdce401916dc96e7a6fe5be7314fe035df",
+			"pngSha256": "a67a183cc16316ea6ae7233dc6094ae42296b27b195af6ffbb5542ec3fde1346"
+		},
+		{
+			"id": "win-2016",
+			"key": "achievement-win-2016",
+			"svg": "achievement-win-2016.svg",
+			"png": "achievement-win-2016.png",
+			"width": 512,
+			"height": 512,
+			"svgSha256": "be925124854ca4df83046995db83886d04c18ec63a35a6ad9ac77ecf27cf0a16",
+			"pngSha256": "a42f79b05fda91bbb1c6ec0f83ba17312891e6fddb0d96c6ae64b42316068aa8"
+		},
+		{
+			"id": "win-large-board",
+			"key": "achievement-win-large-board",
+			"svg": "achievement-win-large-board.svg",
+			"png": "achievement-win-large-board.png",
+			"width": 512,
+			"height": 512,
+			"svgSha256": "eaa2dd36e1e4773bc15be3e2bf67246ef92eb476c38f2a743561bff101ae23cf",
+			"pngSha256": "203391d3c392ec7ab91eb96973d856a25442abfbe56d7cfcc60ed441a644730d"
+		},
+		{
 			"id": "found-three-chains",
 			"key": "achievement-found-three-chains",
 			"svg": "achievement-found-three-chains.svg",
@@ -97,6 +137,16 @@
 			"height": 512,
 			"svgSha256": "b1e9f0823d82cc4da01889608e679dec350df88ba62eb07d6f57e1e87b289642",
 			"pngSha256": "b13479ef5d9b6cafa6d21575e705bedbb9f1c4e85aa6fe01cb29c857d3c7ef46"
+		},
+		{
+			"id": "refound-chain",
+			"key": "achievement-refound-chain",
+			"svg": "achievement-refound-chain.svg",
+			"png": "achievement-refound-chain.png",
+			"width": 512,
+			"height": 512,
+			"svgSha256": "d29e62ad59541488b153bdecbe245f6d71359adbf95f9c524b3710244753cb03",
+			"pngSha256": "1f797a46e846cf19d3a7c33938412097ba99fb1e845a4a125121f952fbe37cac"
 		},
 		{
 			"id": "make-merger",
@@ -119,6 +169,16 @@
 			"pngSha256": "ef98d7ecc4321698abc3aff3db3f75ab7c75e0f0420896ecd42192654861616c"
 		},
 		{
+			"id": "four-chain-merger",
+			"key": "achievement-four-chain-merger",
+			"svg": "achievement-four-chain-merger.svg",
+			"png": "achievement-four-chain-merger.png",
+			"width": 512,
+			"height": 512,
+			"svgSha256": "bf3cbb421f00f0e927b50a5eb5064f3ac1c0dab297571d87a8ffcff9b1feea0f",
+			"pngSha256": "31b0755545593dcaaa452a369cf4a763856fffeb7578551116c07b3e7f5117dc"
+		},
+		{
 			"id": "trade-six-shares",
 			"key": "achievement-trade-six-shares",
 			"svg": "achievement-trade-six-shares.svg",
@@ -137,6 +197,16 @@
 			"height": 512,
 			"svgSha256": "d2deb9f4e1c5fa54cd95915ee891d8650a871252b0e2ad49acaf528f69e438a7",
 			"pngSha256": "4c18c222318382ca61ca679f3df486bb85d68ae43fd236c357d4f4a0ecc0d751"
+		},
+		{
+			"id": "thirteen-share-investor",
+			"key": "achievement-thirteen-share-investor",
+			"svg": "achievement-thirteen-share-investor.svg",
+			"png": "achievement-thirteen-share-investor.png",
+			"width": 512,
+			"height": 512,
+			"svgSha256": "e9e2afd37d06674421397d41f23331085b48ff465133731aaa2ad985df7103d6",
+			"pngSha256": "8489ff95c7a1b8515e2004162f9cb0e28e0cd94a411ee0e96c5a020039478a83"
 		},
 		{
 			"id": "three-chain-portfolio",
@@ -177,6 +247,26 @@
 			"height": 512,
 			"svgSha256": "be31f651ade0a7d6c494e9d011a2f94363cf77610b53a2ac4b95b2aa84209bf6",
 			"pngSha256": "8d3a5ef5b51d077f1880920dfc8e5685f7e5784b9b20d5895d034a92b53cd959"
+		},
+		{
+			"id": "seventy-thousand",
+			"key": "achievement-seventy-thousand",
+			"svg": "achievement-seventy-thousand.svg",
+			"png": "achievement-seventy-thousand.png",
+			"width": 512,
+			"height": 512,
+			"svgSha256": "571299bc83ae9a6668872dc3e9e42f8fc869bcfa66f3477c63f335ccf6fb8a13",
+			"pngSha256": "5fa67b9baa51a5d05cab3214fc9199285ffd646570ba50962906c328f79bafa0"
+		},
+		{
+			"id": "hundred-thousand",
+			"key": "achievement-hundred-thousand",
+			"svg": "achievement-hundred-thousand.svg",
+			"png": "achievement-hundred-thousand.png",
+			"width": 512,
+			"height": 512,
+			"svgSha256": "e141c5d1d63f27cf33def30f6f831dac05148582d85edbd1b4706817d3d39008",
+			"pngSha256": "d397f892d2471926cd9b4dd6e84a77b819eddfc62b7cc366cff129144341f0b9"
 		}
 	]
 }

@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { activeChains } from "../board.js";
-import { CHAIN_IDS, SHARES_PER_CHAIN, TILE_COUNT, type ChainId } from "../config.js";
+import { CHAIN_IDS, type ChainId } from "../config.js";
+import { sharesPerChain } from "../rules.js";
 import { initGame } from "../setup.js";
-import { allTiles, neighbours, parseTile, type Tile } from "../tiles.js";
+import { allTiles, GRIDS, gridOf, neighbours, parseTile, type Grid, type Tile } from "../tiles.js";
 import { startTurn } from "../turn.js";
 import type { Cell, GameState, Shares } from "../types.js";
 
-export function t(label: string): Tile {
-	const tile = parseTile(label);
+export function t(label: string, grid: Grid = GRIDS.classic): Tile {
+	const tile = parseTile(label, grid);
 	assert.notEqual(tile, undefined, `bad tile label ${label}`);
 	return tile!;
 }
@@ -39,31 +40,34 @@ export function scenario(spec: Scenario): GameState {
 	const state = initGame(fourHands ? 2 : (spec.seats ?? 3), spec.options ?? {}, "scenario");
 	state.log = [];
 	state.turn = 0;
-	state.board = allTiles().map(() => null);
+	const grid = gridOf(state.board);
+	const at = (label: string) => t(label, grid);
+	state.board = allTiles(grid).map(() => null);
 	for (const [label, cell] of Object.entries(spec.board ?? {})) {
-		state.board[t(label)] = cell;
+		state.board[at(label)] = cell;
 	}
 	state.seats.forEach((seat, i) => {
-		seat.hand = (spec.hands?.[i] ?? []).map(t);
+		seat.hand = (spec.hands?.[i] ?? []).map(at);
 		seat.cash = spec.cash?.[i] ?? seat.cash;
 		for (const chain of CHAIN_IDS) {
 			seat.shares[chain] = spec.shares?.[i]?.[chain] ?? 0;
 		}
 	});
 	for (const chain of CHAIN_IDS) {
-		state.bank[chain] = SHARES_PER_CHAIN - state.seats.reduce((sum, seat) => sum + seat.shares[chain], 0);
+		state.bank[chain] =
+			sharesPerChain(state.options, chain) - state.seats.reduce((sum, seat) => sum + seat.shares[chain], 0);
 	}
 	state.bankTiles = [];
-	state.removed = (spec.removed ?? []).map(t);
-	const top = (spec.poolTop ?? []).map(t);
+	state.removed = (spec.removed ?? []).map(at);
+	const top = (spec.poolTop ?? []).map(at);
 	const used = new Set<Tile>([
 		...top,
 		...state.removed,
 		...state.bankTiles,
 		...state.seats.flatMap((seat) => seat.hand),
-		...allTiles().filter((tile) => state.board[tile] !== null),
+		...allTiles(grid).filter((tile) => state.board[tile] !== null),
 	]);
-	const rest = allTiles().filter((tile) => !used.has(tile));
+	const rest = allTiles(grid).filter((tile) => !used.has(tile));
 	if (spec.poolOnly) {
 		state.removed.push(...rest);
 		state.pool = [...top].reverse();
@@ -90,9 +94,10 @@ export function row(letter: string, from: number, to: number): string[] {
 
 /** rules.md §14 invariants 1-6. */
 export function checkInvariants(state: GameState): void {
+	const grid = gridOf(state.board);
 	for (const chain of CHAIN_IDS) {
 		const held = state.seats.reduce((sum, seat) => sum + seat.shares[chain], 0);
-		assert.equal(state.bank[chain] + held, SHARES_PER_CHAIN, `§14.1 shares of ${chain}`);
+		assert.equal(state.bank[chain] + held, sharesPerChain(state.options, chain), `§14.1 shares of ${chain}`);
 		assert.ok(state.bank[chain] >= 0, `§14.1 bank shares of ${chain} non-negative`);
 	}
 	for (const seat of state.seats) {
@@ -103,20 +108,20 @@ export function checkInvariants(state: GameState): void {
 		...state.removed,
 		...state.bankTiles,
 		...state.seats.flatMap((seat) => seat.hand),
-		...allTiles().filter((tile) => state.board[tile] !== null),
+		...allTiles(grid).filter((tile) => state.board[tile] !== null),
 	];
-	assert.equal(places.length, TILE_COUNT, "§14.3 every tile is somewhere");
-	assert.equal(new Set(places).size, TILE_COUNT, "§14.3 no tile is in two places");
+	assert.equal(places.length, state.board.length, "§14.3 every tile is somewhere");
+	assert.equal(new Set(places).size, state.board.length, "§14.3 no tile is in two places");
 
 	const chains = activeChains(state.board);
 	assert.ok(chains.length <= CHAIN_IDS.length, "§14.5 at most 7 chains");
 	for (const chain of chains) {
-		const tiles = allTiles().filter((tile) => state.board[tile] === chain);
+		const tiles = allTiles(grid).filter((tile) => state.board[tile] === chain);
 		assert.ok(tiles.length >= 2, `§14.4 ${chain} has at least 2 tiles`);
 		const reached = new Set<Tile>([tiles[0]!]);
 		const frontier = [tiles[0]!];
 		while (frontier.length > 0) {
-			for (const next of neighbours(frontier.pop()!)) {
+			for (const next of neighbours(frontier.pop()!, grid)) {
 				if (state.board[next] === chain && !reached.has(next)) {
 					reached.add(next);
 					frontier.push(next);
@@ -125,9 +130,9 @@ export function checkInvariants(state: GameState): void {
 		}
 		assert.equal(reached.size, tiles.length, `§14.4 ${chain} is connected`);
 		for (const tile of tiles) {
-			for (const next of neighbours(tile)) {
+			for (const next of neighbours(tile, grid)) {
 				const cell = state.board[next];
-				if (cell !== null && cell !== "loose") {
+				if (cell !== null && cell !== "loose" && cell !== "dead") {
 					assert.equal(cell, chain, `§14.4 ${chain} touches ${cell}`);
 				}
 			}

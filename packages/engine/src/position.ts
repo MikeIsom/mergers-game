@@ -1,7 +1,8 @@
 import { connectedLoose, placementEffect } from "./board.js";
-import { CHAIN_IDS, SHARES_PER_CHAIN, STARTING_CASH, type ChainId } from "./config.js";
+import { CHAIN_IDS, STARTING_CASH, type ChainId } from "./config.js";
 import { handSize } from "./options.js";
-import { parseTile, type Tile } from "./tiles.js";
+import { shareTotals } from "./rules.js";
+import { gridOf, parseTile, type Tile } from "./tiles.js";
 import type { Cell, GameState, Shares } from "./types.js";
 
 /** The public position at a point in the log: what a replay shows (no hands, no pool). */
@@ -22,7 +23,9 @@ function sharesOf(count: number): Shares {
  */
 export function positionAt(state: GameState, to: number): PublicPosition {
 	const board: Cell[] = state.board.map(() => null);
-	const bank = sharesOf(SHARES_PER_CHAIN);
+	let bank = sharesOf(0);
+	let orderTilesPlaced = true;
+	let turnover = false;
 	let seats: PublicPosition["seats"] = [];
 	let lastTile: Tile | undefined;
 	let hand = 0;
@@ -44,10 +47,15 @@ export function positionAt(state: GameState, to: number): PublicPosition {
 			case "init":
 				seats = Array.from({ length: entry.seats }, () => ({ cash: STARTING_CASH, shares: sharesOf(0), tiles: 0 }));
 				hand = handSize(entry.options);
+				bank = shareTotals(entry.options);
+				orderTilesPlaced = entry.options.edition !== "lloyds" && entry.options.edition !== "1962";
+				turnover = entry.options.edition === "lloyds";
 				break;
 			case "turnOrder":
 				for (const tile of entry.tiles) {
-					board[tile] = "loose";
+					if (orderTilesPlaced) {
+						board[tile] = "loose";
+					}
 				}
 				// rules.md §3.4: every seat then draws a full hand, which is not logged as a draw.
 				for (const seat of seats) {
@@ -56,20 +64,33 @@ export function positionAt(state: GameState, to: number): PublicPosition {
 				break;
 			case "move":
 				if (entry.move.type === "place") {
-					place(parseTile(entry.move.tile)!);
+					place(parseTile(entry.move.tile, gridOf(board))!);
 					seats[entry.seat]!.tiles -= 1;
 				}
+				break;
+			case "dealt":
+				// Masked in players' views (HIDDEN counts); the bank counts are public.
+				entry.shares.forEach((shares, seat) => {
+					for (const chain of CHAIN_IDS) {
+						seats[seat]!.shares[chain] += Math.max(0, shares[chain]);
+					}
+				});
+				bank = { ...entry.bank };
 				break;
 			case "drew":
 				seats[entry.seat]!.tiles += entry.count;
 				break;
 			case "discarded":
 				seats[entry.seat]!.tiles -= entry.tiles.length;
+				for (const tile of turnover ? entry.tiles : []) {
+					board[tile] = "dead";
+				}
 				break;
 			case "founded":
 				for (const t of connectedLoose(board, lastTile!)) {
 					board[t] = entry.chain;
 				}
+				seats[entry.seat]!.cash += entry.cash ?? 0;
 				if (entry.bonus) {
 					bank[entry.chain] -= 1;
 					seats[entry.seat]!.shares[entry.chain] += 1;
@@ -89,7 +110,7 @@ export function positionAt(state: GameState, to: number): PublicPosition {
 			case "merged":
 				for (let tile = 0; tile < board.length; tile++) {
 					const cell = board[tile] ?? null;
-					if (cell !== null && cell !== "loose" && merger!.chains.includes(cell)) {
+					if (cell !== null && cell !== "loose" && cell !== "dead" && merger!.chains.includes(cell)) {
 						board[tile] = entry.survivor;
 					}
 				}
@@ -121,12 +142,26 @@ export function positionAt(state: GameState, to: number): PublicPosition {
 				bank[entry.to] -= entry.count;
 				break;
 			}
+			case "soldStock": {
+				const seat = seats[entry.seat]!;
+				seat.cash += entry.proceeds;
+				seat.shares[entry.chain] -= entry.count;
+				bank[entry.chain] += entry.count;
+				break;
+			}
 			case "bought": {
 				const seat = seats[entry.seat]!;
+				if (entry.hidden) {
+					break;
+				}
 				seat.cash -= entry.cost;
 				for (const [chain, count] of Object.entries(entry.shares) as [ChainId, number][]) {
 					seat.shares[chain] += count;
 					bank[chain] -= count;
+				}
+				for (const [chain, count] of Object.entries(entry.gave ?? {}) as [ChainId, number][]) {
+					seat.shares[chain] -= count;
+					bank[chain] += count;
 				}
 				break;
 			}

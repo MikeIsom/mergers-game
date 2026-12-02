@@ -44,7 +44,8 @@
 		cost === 0 ? t("swap.even") : t(cost > 0 ? "swap.pay" : "swap.receive", { amount: money(Math.abs(cost)) })
 	);
 	// Chains off the board have no price; they are never offered, but the defaults may name one.
-	const priceOf = (chain: ChainId) => (active.includes(chain) ? sharePrice(chain, chainSize(game.board, chain)) : 0);
+	const priceOf = (chain: ChainId) =>
+		active.includes(chain) ? sharePrice(game.options, chain, chainSize(game.board, chain)) : 0;
 	const after = $derived.by(() => {
 		const effect = selected && moveEffect(game, selected);
 		return effect ? holdingsAfter(game, effect) : undefined;

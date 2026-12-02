@@ -263,6 +263,15 @@ when at least two chains are active and the bank has stock in one. Dropped playe
 Swaps and their cash differences are public once committed. Until buying ends the turn,
 swap choices can be undone through the normal private turn draft without extra history or time.
 
+### 9.2 Optional stock sales (house rule)
+
+With `stockSale` enabled, at the same point as swaps (after placement and **all** merger and
+bank-tile resolution, before buying) the active seat may sell any number of its shares in
+active chains back to the bank at their current prices. Sales may be split across several
+moves and chains, may fund that turn's purchases, and stay private turn drafts until the turn
+ends. Chains not on the board cannot be sold this way. A sale-enabled buy step is not skipped
+while any chain is active, so skipping never reveals secret holdings. Off is the default.
+
 ## 10. Majority Bonuses
 
 Bonuses are paid by the bank, based on how many shares each player holds in the chain
@@ -422,12 +431,15 @@ switches on one engine, not as separate code paths. Defaults reproduce the stand
 | `autoEnd` | true / false | false | When true, the game ends automatically at the end of the turn in which an end condition (§11.1) first holds, instead of waiting for an announcement. |
 | `sharesPerTurn` | 3 / 4 / 5 | 3 | Maximum shares purchased per turn in total across all active chains (house rule). Independent of stock swaps; see §9. |
 | `stockSwap` | `off` / 3 / 5 / 7 / `unlimited` | `off` | Optional 1:1 exchanges with the bank before buying, paying or receiving the price difference. See §9.1. |
+| `stockSale` | true / false | false | Shares may be sold back to the bank at current prices before buying (house rule). See §9.2. |
 | `twoTiles` | true / false | false | Two placements per turn (house rule). See §4.1. |
 | `handSize` | 6 / 8 / 10 / 12 | 6 | Tiles each seat draws at setup and refills to (house rule), with or without `twoTiles`. **[DECISION]** Without `handSize` in the init options (games created before it), hands hold 6, or 8 with `twoTiles`; normalized options omit `handSize` at that legacy size so those games replay identically. Twelve tiles for each of 6 players use 78 of the 108 tiles at setup, counting turn-order tiles. |
 | `limitedLog` | true / false | false | The log shows only the current turn and the round before it until the game ends (house rule). See §13. |
 | `freeMergerOrder` | true / false | false | The mergermaker chooses the order in which all defunct chains are resolved, regardless of size (house rule). See §7.2. |
 | `disposalOrder` | `turn` / `shares` | `turn` | `shares`: merger stock decisions go largest holding first, ties clockwise from the mergermaker (house rule). See §7.2. |
-| `endSize` | 41 / 31 | 41 | The chain size that triggers the end condition in §11.1. Setting 31 gives a shorter game (house rule). Does not change the safe size (11) or the price table. |
+| `endSize` | 41 / 31 | 41 | The chain size that triggers the end condition in §11.1. Setting 31 gives a shorter game (house rule). Does not change the safe size (11) or the price table. Only applies to the classic board; other boards use their own end size. |
+| `edition` | `classic` / `lloyds` / `2016` / `1962` | `classic` | The rule edition (§17). `classic` is the 1976 rules this document describes, labelled "1976 (default)" in setup. Normalized options omit it for classic. |
+| `boardSize` | `classic` / `small` / `large` | `classic` | Board shape (house rule): classic 12×9 (108 tiles, safe at 11, ends at 41), small 10×8 (80 tiles, safe at 9, ends at 31) or large 14×10 (140 tiles, safe at 13, ends at 50). Prices are unchanged. Ignored by the 2016 edition, which has its own 10×10 board. Normalized options omit it for classic. |
 
 **[DECISION]** Invalid combinations are never rejected. An option that does not apply to
 the player count (e.g. `teamPlay` with 5 players, or `twoPlayerMode: fourHands` with 3
@@ -461,3 +473,57 @@ dropping player loses both seats at once.
 **[DECISION]** Dropped players always rank below every player who did not drop, whatever
 their cash. Players who dropped share the rank just below the last remaining player.
 Their cash is still shown as their score.
+
+## 17. Rule Editions
+
+`edition` selects a published rule set. Each one changes only what is listed; every other
+rule, and any house option that does not conflict, still applies. **[DECISION]** Conflicting
+options are ignored and logged like other inapplicable options (§15).
+
+### 17.1 Lloyd's rules
+
+- The turn-order tiles are shuffled back into the pool instead of placed.
+- Stock is tracked by memory: holdings are always private (`holdingsVisibility` is
+  ignored), other players' purchases appear in views and in BGS's last-move text only as
+  "bought stock", and the bank's stock is shown only up to the purchase limit ("3+"), which
+  is all a buyer needs. Merger payouts and disposals stay public, as players reveal their
+  holdings then. Everything is revealed when the game ends.
+- **Funding trade:** a player who cannot afford the shares they want may hand over shares of
+  one other active chain toward the price, at its current value, giving only the fewest
+  shares that cover the shortfall; any change comes back in cash and is always less than one
+  given share. **[DECISION]** Payment uses one chain's shares; the purchase limit still applies.
+- Founding a chain when the bank has none of its stock pays the founder its share price in cash.
+- A permanently unplayable tile is laid face down on its own square ("turnover tile") and
+  replaced, at the end of the owner's turn or as soon as it is drawn. It joins nothing.
+  **[DECISION]** It is not played out of turn.
+- Merger stock may only be held or sold, never traded; the largest holder decides first
+  (`disposalOrder: shares`).
+- The end is never announced and `autoEnd` is ignored: the game ends when the tiles run out,
+  that is when a full round passes with no tile placed (the §11.1 stall rule).
+  `stockSwap` and `stockSale` are ignored, since Lloyd's has its own trading rule.
+
+### 17.2 2016 edition
+
+- A 10×10 board of 100 tiles, 1A to 10J. Chains are safe at 10 tiles; the end condition is
+  a chain of 38 tiles (or all chains safe). `boardSize` and `endSize` are ignored.
+- 24 shares of each chain.
+- Price brackets 2, 3, 4, 5, 6–7, 8–17, 18–27, 28–37 and 38+, with the classic tier offsets.
+  **[DECISION]** Each bracket is $100 above the last, as in the classic table.
+- Three stockholder bonuses: 10×, 7.5× (rounded up to $100) and 5× the share price. Players
+  tied for a place share it and every place they jointly occupy (a tie for first shares the
+  first and second bonuses; the next holder takes the third). A sole holder takes the first
+  and third bonuses. With only two holders the third bonus is not paid.
+
+### 17.3 1962 edition
+
+- Every chain is priced like the cheapest tier (from $200) and pays 10× and 5× bonuses.
+- Certificates per chain: Continental 22, Tower 24, Luxor 26, American 29, Worldwide 31,
+  Imperial 33, Festival 35. At setup 60 of them (8 each of Continental, Tower and Luxor and
+  9 of each other chain) are shuffled and dealt out evenly; the deal is secret like any
+  holding. The bank's remaining stock is public.
+- Players keep their turn-order tile in hand; the earliest letter goes first, then the lowest
+  number.
+- One share may be bought per turn (`sharesPerTurn` is ignored). Founders get no free share.
+- Unplayable tiles stay in hand; there are no replacements.
+- The game ends by itself at the end of the turn in which an end condition first holds
+  (`autoEnd`).

@@ -24,9 +24,9 @@ function finish(state: GameState): GameState {
 test("official protocol 0.11 manifest/results, fresh definitions and stable IDs", () => {
 	assert.ok(contract.achievements);
 	achievementManifestSchema.parse(manifest);
-	assert.equal(manifest.revision, 2);
-	assert.equal(manifest.achievements.length, 17);
-	assert.equal(new Set(manifest.achievements.map((d) => d.id)).size, 17);
+	assert.equal(manifest.revision, 3);
+	assert.equal(manifest.achievements.length, 26);
+	assert.equal(new Set(manifest.achievements.map((d) => d.id)).size, 26);
 	for (const { id } of manifest.achievements) {
 		assert.match(id, /^[a-z][a-z0-9-]{0,63}$/);
 	}
@@ -69,12 +69,36 @@ test("cash thresholds are per internal seat and independent of victory", () => {
 		assert.equal(earned(state).includes("fifty-thousand"), cash >= 50000);
 		assert.equal(earned(state).includes("win"), false);
 	}
+	for (const cash of [69900, 70000, 99900, 100000]) {
+		const state = finish(scenario({ cash: [cash, 200000, 6000] }));
+		assert.ok(earned(state).includes("fifty-thousand"));
+		assert.equal(earned(state).includes("seventy-thousand"), cash >= 70000);
+		assert.equal(earned(state).includes("hundred-thousand"), cash >= 100000);
+		assert.equal(earned(state).includes("win"), false);
+	}
 	const four = finish(scenario({ options: { twoPlayerMode: "fourHands" }, cash: [15000, 6000, 15000, 6000] }));
 	assert.equal(earned(four).includes("thirty-thousand"), false);
 });
 
+test("edition and large-board victories follow the game's options", () => {
+	for (const [options, id] of [
+		[{ edition: "1962" }, "win-1962"],
+		[{ edition: "lloyds" }, "win-lloyds"],
+		[{ edition: "2016" }, "win-2016"],
+		[{ boardSize: "large" }, "win-large-board"],
+	] as const) {
+		const state = finish(scenario({ options, hands: [["9H"], ["9F"], ["7H"]], cash: [9000, 6000, 6000] }));
+		assert.deepEqual(earned(state), ["win", "win-3-players", id]);
+		assert.equal(earned(state, 1).includes(id), false);
+	}
+	for (const options of [{}, { boardSize: "small" }, { edition: "classic" }] as const) {
+		const state = finish(scenario({ options, hands: [["9H"], ["9F"], ["7H"]], cash: [9000, 6000, 6000] }));
+		assert.deepEqual(earned(state), ["win", "win-3-players"]);
+	}
+});
+
 test("final liquidation thresholds use real settlement events, not remaining defunct stock", () => {
-	for (const shares of [9, 10]) {
+	for (const shares of [9, 10, 12, 13]) {
 		const state = finish(
 			scenario({
 				board: {
@@ -86,8 +110,9 @@ test("final liquidation thresholds use real settlement events, not remaining def
 			})
 		);
 		assert.equal(state.seats[0]!.shares.imperial, 0);
-		assert.equal(earned(state).includes("ten-share-investor"), shares === 10);
-		assert.equal(earned(state).includes("luxury-investor"), shares === 10);
+		assert.equal(earned(state).includes("ten-share-investor"), shares >= 10);
+		assert.equal(earned(state).includes("luxury-investor"), shares >= 10);
+		assert.equal(earned(state).includes("thirteen-share-investor"), shares >= 13);
 		assert.ok(earned(state).includes("three-chain-portfolio"));
 	}
 	const two = finish(
@@ -129,6 +154,38 @@ test("legal mergers and disposal boundaries; bank-triggered mergers do not count
 			assert.equal(earned(state).includes("three-chain-merger"), false);
 		}
 	}
+	const state = scenario({
+		board: {
+			...chainAt("tower", row("E", 1, 4)),
+			...chainAt("luxor", row("E", 6, 8)),
+			...chainAt("festival", ["5F", "5G"]),
+			...chainAt("american", ["5C", "5D"]),
+		},
+		hands: [["5E"], ["12I"], ["12G"]],
+		shares: [{ luxor: 6 }],
+	});
+	wrapper.move(state, { type: "place", tile: "5E" }, 0);
+	for (let steps = 0; state.phase !== "buy"; steps++) {
+		assert.ok(steps < 20);
+		wrapper.move(state, legalMoves(state)[0]!, wrapper.currentPlayer(state)!);
+	}
+	finish(state);
+	for (const id of ["make-merger", "three-chain-merger", "four-chain-merger"]) {
+		assert.ok(earned(state).includes(id), id);
+	}
+});
+
+test("founding the same chain twice from one seat earns a grand reopening", () => {
+	const state = finish(scenario({}));
+	const founded = (seat: number, chain: "tower" | "luxor") =>
+		({ type: "founded", seat, chain, size: 2, bonus: true }) as const;
+	const end = state.log.findIndex((entry) => entry.type === "gameEnd");
+	// Same event shape the founding move logs; seat 1 founds tower once, never twice.
+	state.log.splice(end, 0, founded(0, "tower"), founded(1, "tower"), founded(0, "luxor"));
+	assert.equal(earned(state).includes("refound-chain"), false);
+	state.log.splice(end, 0, founded(0, "tower"));
+	assert.ok(earned(state).includes("refound-chain"));
+	assert.equal(earned(state, 1).includes("refound-chain"), false);
 });
 
 test("finished serialized legal games preserve purity, replay, and distinct founding evidence", () => {

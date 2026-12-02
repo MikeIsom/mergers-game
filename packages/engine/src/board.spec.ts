@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { placementEffect, tileLegality } from "./board.js";
-import { allTiles } from "./tiles.js";
+import { allTiles, GRIDS } from "./tiles.js";
 import { chainAt, row, t } from "./test/helpers.js";
 import type { Cell } from "./types.js";
 
 function boardOf(spec: Record<string, Exclude<Cell, null>>): Cell[] {
-	const board: Cell[] = allTiles().map(() => null);
+	const board: Cell[] = allTiles(GRIDS.classic).map(() => null);
 	for (const [label, cell] of Object.entries(spec)) {
 		board[t(label)] = cell;
 	}

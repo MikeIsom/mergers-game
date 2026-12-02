@@ -1,6 +1,6 @@
 // The information card's price table (rules.md §8), generated from the engine's price functions
 // and chain config so the viewer never holds its own copy of the numbers.
-import { CHAINS, TILE_COUNT, majorityBonus, minorityBonus, sharePrice, type ChainId, type Tier } from "acquire-engine";
+import { bonusAmounts, CHAINS, sharePrice, type ChainId, type RuleOptions, type Tier } from "acquire-engine";
 
 export const TIERS: Tier[] = ["minor", "medium", "major"];
 
@@ -12,8 +12,8 @@ export interface SizeRange {
 
 export interface PriceRow {
 	price: number;
-	first: number;
-	second: number;
+	/** The bonus for each paid place, best first (three places in 2016). */
+	bonuses: number[];
 	sizes: Record<Tier, SizeRange | null>;
 }
 
@@ -21,28 +21,28 @@ export function chainsInTier(tier: Tier): ChainId[] {
 	return CHAINS.filter((chain) => chain.tier === tier).map((chain) => chain.id);
 }
 
-/** Every price row, cheapest first, with each tier's size range for that price. */
-export function priceTable(): PriceRow[] {
+/** Every price row, cheapest first, with each tier's size range for that price, for a game's
+ * edition and board (`squares` tiles). */
+export function priceTable(rules: RuleOptions, squares: number): PriceRow[] {
 	const rows = new Map<number, PriceRow>();
 	for (const tier of TIERS) {
 		const chain = chainsInTier(tier)[0]!;
-		for (let size = 2; size <= TILE_COUNT; size++) {
-			const price = sharePrice(chain, size);
+		for (let size = 2; size <= squares; size++) {
+			const price = sharePrice(rules, chain, size);
 			let row = rows.get(price);
 			if (!row) {
 				row = {
 					price,
-					first: majorityBonus(chain, size),
-					second: minorityBonus(chain, size),
+					bonuses: bonusAmounts(rules, chain, size),
 					sizes: { minor: null, medium: null, major: null },
 				};
 				rows.set(price, row);
 			}
 			const range = row.sizes[tier];
 			if (range) {
-				range.to = size === TILE_COUNT ? null : size;
+				range.to = size === squares ? null : size;
 			} else {
-				row.sizes[tier] = { from: size, to: size === TILE_COUNT ? null : size };
+				row.sizes[tier] = { from: size, to: size === squares ? null : size };
 			}
 		}
 	}

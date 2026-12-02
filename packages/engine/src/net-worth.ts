@@ -1,7 +1,7 @@
 import { isBankMode } from "./bank.js";
 import { activeChains, chainSize, connectedLoose } from "./board.js";
 import { computeBonuses } from "./bonuses.js";
-import { majorityBonus, minorityBonus, sharePrice } from "./prices.js";
+import { bonusAmounts, sharePrice } from "./prices.js";
 import type { GameState } from "./types.js";
 
 export interface NetWorth {
@@ -43,13 +43,12 @@ export function projectedNetWorth(state: GameState): NetWorth[] | undefined {
 				continue; // Resolved, absorbed chain: retained shares are now inactive.
 			}
 		}
-		const price = sharePrice(chain, size);
+		const price = sharePrice(state.options, chain, size);
 		const bonuses =
 			bonusPending && !isBankMode(state)
 				? computeBonuses(
 						state.seats.map((seat) => seat.shares[chain]),
-						majorityBonus(chain, size),
-						minorityBonus(chain, size)
+						bonusAmounts(state.options, chain, size)
 					)
 				: state.seats.map(() => 0);
 		for (const [seat, value] of worth.entries()) {

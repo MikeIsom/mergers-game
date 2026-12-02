@@ -53,11 +53,16 @@ export function turnLimit(state: GameState, seat: number, tile: Tile): TwoTileLi
 	return seat === state.activeSeat && !state.ended ? twoTileLimit(state, tile) : undefined;
 }
 
-function sameShares(a: Partial<Shares>, b: Partial<Shares>): boolean {
+export function sameShares(a: Partial<Shares>, b: Partial<Shares>): boolean {
 	return CHAIN_IDS.every((chain) => (a[chain] ?? 0) === (b[chain] ?? 0));
 }
 
 /** Whether buying exactly `shares` is a legal buy move. */
+/** rules.md §17.1: the Lloyd's funding trades that would pay for exactly this purchase. */
+export function fundingTrades(moves: Move[], shares: Partial<Shares>): MoveOf<"buy">[] {
+	return ofType(moves, "buy").filter((move) => move.give && sameShares(move.shares, shares));
+}
+
 export function canBuy(moves: Move[], shares: Partial<Shares>): boolean {
 	return ofType(moves, "buy").some((move) => sameShares(move.shares, shares));
 }
