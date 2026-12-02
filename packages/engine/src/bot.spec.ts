@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { botMove } from "./bot.js";
+import { activeChains } from "./board.js";
+import { botMove, estimateHoldings } from "./bot.js";
 import { playBotTurn } from "./bot-turn.js";
 import { legalMoves } from "./legal.js";
 import { applyMove, currentSeat } from "./moves.js";
@@ -113,9 +114,83 @@ test("the bot buys to take a majority, or a bonus place, when it can", () => {
 	assert.ok(minority.type === "buy" && (minority.shares.luxor ?? 0) >= 2, JSON.stringify(minority));
 });
 
-test("the bot never buys beyond 13 shares of a chain", () => {
+test("the bot buys at most 13 shares of a chain, and 12 of 1962's 22 Continental", () => {
 	const move = botBuy({ board: chainAt("tower", row("A", 1, 3)), shares: [{ tower: 12 }], cash: [20000] });
 	assert.ok(move.type === "buy" && (move.shares.tower ?? 0) <= 1, JSON.stringify(move));
+	const board = chainAt("continental", row("A", 1, 3));
+	const early = botBuy({ board, options: { edition: "1962" }, shares: [{ continental: 12 }], cash: [20000] });
+	assert.ok(early.type === "buy" && !early.shares.continental, JSON.stringify(early));
+});
+
+test("with stock sale, the bot sells shares that earn no bonus to buy into a bonus place", () => {
+	const board = { ...chainAt("tower", row("A", 1, 3)), ...chainAt("continental", row("C", 1, 6)) };
+	const options = { stockSale: true };
+	// Third in Tower, $500 short of a Continental share that would pay the minority bonus.
+	const sale = botBuy({
+		board,
+		options,
+		cash: [500],
+		shares: [{ tower: 3 }, { tower: 6, continental: 2 }, { tower: 5 }],
+	});
+	assert.equal(sale.type, "sell", JSON.stringify(sale));
+	assert.ok(sale.type === "sell" && sale.chain === "tower", JSON.stringify(sale));
+	// Second in Tower: those shares earn a bonus, so it keeps them.
+	const kept = botBuy({
+		board,
+		options,
+		cash: [500],
+		shares: [{ tower: 5 }, { tower: 6, continental: 2 }, { tower: 3 }],
+	});
+	assert.notEqual(kept.type, "sell", JSON.stringify(kept));
+	// Without the rule nothing is sold.
+	assert.notEqual(
+		botBuy({ board, cash: [500], shares: [{ tower: 3 }, { tower: 6, continental: 2 }, { tower: 5 }] }).type,
+		"sell"
+	);
+});
+
+test("choosing the merger order, the bot settles the chain it holds most of first", () => {
+	const board = {
+		...chainAt("tower", row("A", 1, 4)),
+		...chainAt("luxor", ["4C", "5C", "6C"]),
+		...chainAt("continental", row("B", 5, 9)),
+	};
+	const order = (shares: Scenario["shares"]) => {
+		const state = scenario({ seats: 3, board, hands: [["4B"]], shares, options: { freeMergerOrder: true } });
+		applyMove(state, { type: "place", tile: "4B" }, 0);
+		assert.equal(state.phase, "defunctOrder");
+		return botMove(viewFor(state, 0), 0);
+	};
+	assert.deepEqual(order([{ tower: 1, luxor: 6 }, { tower: 3 }, {}]), {
+		type: "defunctOrder",
+		chains: ["luxor", "tower"],
+	});
+	assert.deepEqual(order([{ tower: 6, luxor: 1 }, { luxor: 3 }, {}]), {
+		type: "defunctOrder",
+		chains: ["tower", "luxor"],
+	});
+});
+
+test("in Lloyd's the bot's estimate of secret holdings stays close to the truth", () => {
+	let bias = 0;
+	let count = 0;
+	for (let game = 0; game < 6; game++) {
+		let state = wrapper.init(4, [], { edition: "lloyds" }, `lloyds-estimate-${game}`);
+		for (let turn = 0; turn < 60 && !state.ended; turn++) {
+			state = playBotTurn(state, wrapper.currentPlayer(state)!, botMove);
+			if (turn % 10 === 9) {
+				const { shares } = estimateHoldings(viewFor(state, 0), [0]);
+				for (const chain of activeChains(state.board)) {
+					for (let seat = 1; seat < 4; seat++) {
+						bias += shares[seat]![chain] - state.seats[seat]!.shares[chain];
+						count++;
+					}
+				}
+			}
+		}
+	}
+	// Reading the "3+" bank as a count overstated every rival by nearly three shares per chain.
+	assert.ok(Math.abs(bias / count) < 1.5, `mean bias ${(bias / count).toFixed(2)}`);
 });
 
 test("the bot avoids a merger that mostly pays its rivals", () => {

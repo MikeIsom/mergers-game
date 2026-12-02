@@ -4,6 +4,7 @@ import { CHAIN_IDS, STARTING_CASH, type ChainId } from "./config.js";
 import { legalMoves } from "./legal.js";
 import { merger } from "./merger.js";
 import { currentSeat } from "./moves.js";
+import { sharePurchaseLimit } from "./options.js";
 import { bonusAmounts, sharePrice } from "./prices.js";
 import { sharesPerChain, type RuleOptions } from "./rules.js";
 import { gridOf, parseTile, type Tile } from "./tiles.js";
@@ -17,8 +18,9 @@ import { HIDDEN } from "./view.js";
  * bot's own tiles make likely, and the bonuses current holdings would pay, weighted by how settled
  * each majority is. The bot plays to lead its opponents, using the game's own scoring groups.
  * A few house habits sit on top: purchases that take a majority or reach a bonus place come first,
- * no chain is bought past 13 shares, mergers that mostly pay rivals are avoided, and swaps and
- * two-for-one trades are made only when they pay.
+ * no chain is bought past 13 shares (or a guaranteed majority if smaller), mergers that mostly pay rivals
+ * are avoided, swaps and two-for-one trades are made only when they pay, and with the stock-sale
+ * rule, shares that earn no bonus are sold when the cash buys into a bonus place elsewhere.
  */
 
 interface Model {
@@ -53,13 +55,16 @@ function price(rules: RuleOptions, chain: ChainId, size: number): number {
 /**
  * Opponents' holdings as the player may know them: shown values first, then the public log folded
  * from the start. With a limited log the unaccounted shares (from the bank's public counts) are
- * spread evenly, and unknown cash is taken to match the bot's own.
+ * spread evenly, and unknown cash is taken to match the bot's own. Lloyd's is estimated separately.
  */
 export function estimateHoldings(view: GameState, mine: number[]): { cash: number[]; shares: Shares[] } {
 	const folded = view.log.some((entry) => entry.type === "hidden") ? undefined : foldLog(view);
 	const ownCash = view.seats[mine[0]!]?.cash ?? STARTING_CASH;
 	const cash = view.seats.map((seat, i) => (seat.cash !== HIDDEN ? seat.cash : (folded?.cash[i] ?? ownCash)));
 	const shares = view.seats.map((seat) => ({ ...seat.shares }));
+	if (view.options.edition === "lloyds") {
+		return { cash, shares: secretHoldings(view, mine, shares) };
+	}
 	for (const chain of CHAIN_IDS) {
 		const unknown = view.seats.flatMap((seat, i) => (seat.shares[chain] === HIDDEN ? [i] : []));
 		if (unknown.length === 0) {
@@ -77,6 +82,38 @@ export function estimateHoldings(view: GameState, mine: number[]): { cash: numbe
 		}
 	}
 	return { cash, shares };
+}
+
+/**
+ * Lloyd's shows the bank only up to the purchase limit, so shares missing from it say little about
+ * who holds them. Public events (founders' shares, merger disposals) are folded as usual, and each
+ * secret purchase is taken to be the size of the bot's own average purchase, spread over the
+ * chains now on the board by size.
+ */
+function secretHoldings(view: GameState, mine: number[], shares: Shares[]): Shares[] {
+	const folded = foldLog(view);
+	const own = view.log.filter(
+		(entry): entry is Extract<GameState["log"][number], { type: "bought" }> =>
+			entry.type === "bought" && mine.includes(entry.seat) && !entry.hidden
+	);
+	const ownShares = own.reduce(
+		(sum, entry) => sum + CHAIN_IDS.reduce((total, chain) => total + (entry.shares[chain] ?? 0), 0),
+		0
+	);
+	const each = own.length ? ownShares / own.length : 2;
+	const size = perChain((chain) => chainSize(view.board, chain));
+	const board = CHAIN_IDS.reduce((sum, chain) => sum + (size[chain] >= 2 ? size[chain] : 0), 0) || 1;
+	return view.seats.map((seat, i) => {
+		const secret = view.log.filter((entry) => entry.type === "bought" && entry.hidden && entry.seat === i).length;
+		const estimate = { ...shares[i]! };
+		for (const chain of CHAIN_IDS) {
+			if (seat.shares[chain] === HIDDEN) {
+				const part = size[chain] >= 2 ? size[chain] / board : 0;
+				estimate[chain] = Math.round(Math.max(0, folded.shares[i]![chain]) + secret * each * part);
+			}
+		}
+		return estimate;
+	});
 }
 
 function foldLog(view: GameState): { cash: number[]; shares: Shares[] } {
@@ -218,8 +255,10 @@ function score(ctx: Context, model: Model, realize?: number): number {
 	return mine - 0.5 * best - 0.5 * mean + liquidity;
 }
 
-/** Thirteen of a chain's 25 shares guarantee its majority, so the bot never buys beyond that. */
-const SHARE_CAP = 13;
+/** At most 13 shares of a chain, fewer where that already guarantees the majority (12 of 1962's 22). */
+function shareCap(rules: RuleOptions, chain: ChainId): number {
+	return Math.min(13, Math.floor(sharesPerChain(rules, chain) / 2) + 1);
+}
 
 /**
  * The seat's place among the chain's shareholders, counting only rival groups: 2 when it holds
@@ -296,7 +335,8 @@ function bestFounding(ctx: Context, model: Model, size: number, seat: number): {
 		}
 		const next = copy(model);
 		next.size[chain] = size;
-		if (ctx.view.bank[chain] > 0) {
+		// The founder's free share; the 1962 edition gives none.
+		if (ctx.view.bank[chain] > 0 && ctx.view.options.edition !== "1962") {
 			next.shares[seat]![chain] += 1;
 		}
 		const value = score(ctx, next);
@@ -400,8 +440,13 @@ export function botMove(view: GameState, player: number): Move {
 			chains.forEach((chain) => (sized.size[chain] = m.sizes[chain]!));
 			return best(of("survivor"), (move) => score(ctx, afterMerger(sized, chains, move.chain, 1)))!;
 		}
-		case "defunctOrder":
-			return of("defunctOrder")[0]!;
+		case "defunctOrder": {
+			// The chain the bot holds most of goes first, while the bank still has survivor shares to trade.
+			const held = (chain: ChainId) => model.shares[seat]![chain];
+			return best(of("defunctOrder"), (move) =>
+				move.chains.reduce((sum, chain, i) => sum + held(chain) * (move.chains.length - i), 0)
+			)!;
+		}
 		case "dispose": {
 			const m = merger(view);
 			const chain = m.current!;
@@ -427,6 +472,10 @@ export function botMove(view: GameState, player: number): Move {
 			})!;
 		}
 		case "buy": {
+			const sale = stockSale(ctx, model, seat, of("sell"));
+			if (sale) {
+				return sale;
+			}
 			const bought = (shares: Partial<Shares>, give: Partial<Shares> = {}) => {
 				const next = copy(model);
 				for (const chain of CHAIN_IDS) {
@@ -438,7 +487,9 @@ export function botMove(view: GameState, player: number): Move {
 				return next;
 			};
 			const capped = (next: Model) =>
-				CHAIN_IDS.every((chain) => next.shares[seat]![chain] <= Math.max(SHARE_CAP, model.shares[seat]![chain]));
+				CHAIN_IDS.every(
+					(chain) => next.shares[seat]![chain] <= Math.max(shareCap(view.options, chain), model.shares[seat]![chain])
+				);
 			const chains = activeChains(view.board);
 			const swap = best(
 				of("swap").filter((move) => {
@@ -469,6 +520,53 @@ export function botMove(view: GameState, player: number): Move {
 		default:
 			return moves[0]!;
 	}
+}
+
+/**
+ * With the stock-sale rule: the smallest sale of shares that earn no bonus whose proceeds buy a
+ * climb into a paying place in another chain the bot cannot afford now. Undefined otherwise.
+ */
+function stockSale(
+	ctx: Context,
+	model: Model,
+	seat: number,
+	sells: Extract<Move, { type: "sell" }>[]
+): Extract<Move, { type: "sell" }> | undefined {
+	if (sells.length === 0) {
+		return undefined;
+	}
+	const { view } = ctx;
+	const limit = sharePurchaseLimit(view.options);
+	const cash = model.cash[seat]!;
+	const valueOf = (chain: ChainId) => price(view.options, chain, chainSize(view.board, chain));
+	/** The cheapest purchase outside `skip` that climbs the standings. */
+	const climbCost = (skip: ChainId) => {
+		let cheapest = Infinity;
+		for (const chain of activeChains(view.board)) {
+			if (chain === skip) {
+				continue;
+			}
+			for (let count = 1; count <= Math.min(limit, view.bank[chain]); count++) {
+				const next = copy(model);
+				next.shares[seat]![chain] += count;
+				if (climb(ctx, model, next, seat, [chain]) > 0) {
+					cheapest = Math.min(cheapest, count * valueOf(chain));
+					break;
+				}
+			}
+		}
+		return cheapest;
+	};
+	return best(
+		sells.filter((move) => {
+			if (standing(ctx, model, move.chain, seat) !== 0) {
+				return false;
+			}
+			const cost = climbCost(move.chain);
+			return cost > cash && cost <= cash + move.count * valueOf(move.chain);
+		}),
+		(move) => -move.count
+	);
 }
 
 function swapped(ctx: Context, model: Model, move: Extract<Move, { type: "swap" }>): Model {
@@ -537,7 +635,7 @@ export function candidateMoves(view: GameState, player: number, limit: number): 
 					const count = (move.shares[chain] ?? 0) - (move.give?.[chain] ?? 0);
 					next.shares[seat]![chain] += count;
 					next.cash[seat]! -= count * price(view.options, chain, chainSize(view.board, chain));
-					if (next.shares[seat]![chain] > Math.max(SHARE_CAP, model.shares[seat]![chain])) {
+					if (next.shares[seat]![chain] > Math.max(shareCap(view.options, chain), model.shares[seat]![chain])) {
 						return -Infinity;
 					}
 				}
