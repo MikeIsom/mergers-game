@@ -1,15 +1,15 @@
-// Endgame summary MOCKUP (dev harness only; not part of the BGS bundle). Folds a finished game's
-// log into per-seat money, stock, merger and chain statistics. Every figure comes from committed
-// log events, so it works for any saved game; a real release would move this into the engine.
+// Endgame summary: folds a finished game's log into per-seat money, stock, merger and chain
+// statistics. Every figure comes from committed log events, so it works for any saved game. It is
+// shown only once the game has ended, when every holding is public and the whole log is visible.
 import {
+	bonusAmounts,
 	CHAIN_IDS,
-	STARTING_CASH,
-	majorityBonus,
-	minorityBonus,
-	sharePrice,
-	tileLabel,
 	type ChainId,
 	type GameState,
+	gridOf,
+	sharePrice,
+	STARTING_CASH,
+	tileLabel,
 } from "acquire-engine";
 
 type PerChain = Record<ChainId, number>;
@@ -38,6 +38,8 @@ export interface SeatSummary {
 	mergerSales: number;
 	finalSales: PerChain;
 	swapNet: number;
+	/** Shares sold back to the bank on a player's own turn (stockSale). */
+	turnSales: number;
 	buys: number;
 	/** Value of founders' free shares when received (already counted in sales). */
 	founderShareValue: number;
@@ -125,6 +127,7 @@ export function summarize(state: GameState): GameSummary {
 		mergerSales: 0,
 		finalSales: perChain(),
 		swapNet: 0,
+		turnSales: 0,
 		buys: 0,
 		founderShareValue: 0,
 		stock: Object.fromEntries(
@@ -181,7 +184,11 @@ export function summarize(state: GameState): GameSummary {
 	const worth = () =>
 		cash.map(
 			(c, seat) =>
-				c + CHAIN_IDS.reduce((sum, ch) => sum + (size[ch] >= 2 ? shares[seat]![ch] * sharePrice(ch, size[ch]) : 0), 0)
+				c +
+				CHAIN_IDS.reduce(
+					(sum, ch) => sum + (size[ch] >= 2 ? shares[seat]![ch] * sharePrice(state.options, ch, size[ch]) : 0),
+					0
+				)
 		);
 	const setShares = (seat: number, chain: ChainId, value: number) => {
 		shares[seat]![chain] = value;
@@ -215,8 +222,24 @@ export function summarize(state: GameState): GameSummary {
 				if (entry.bonus) {
 					setShares(entry.seat, entry.chain, shares[entry.seat]![entry.chain] + 1);
 					seats[entry.seat]!.stock[entry.chain].founded += 1;
-					seats[entry.seat]!.founderShareValue += sharePrice(entry.chain, entry.size);
+					seats[entry.seat]!.founderShareValue += sharePrice(state.options, entry.chain, entry.size);
 				}
+				if (entry.cash) {
+					// rules.md §17.1: Lloyd's founding bonus in cash, shown with the bonuses.
+					seats[entry.seat]!.bonusFirst[entry.chain] += entry.cash;
+					cash[entry.seat]! += entry.cash;
+				}
+				break;
+			case "dealt":
+				// rules.md §17.3: the 1962 opening deal counts as free shares.
+				entry.shares.forEach((held, seat) => {
+					for (const chain of CHAIN_IDS) {
+						if (held[chain] > 0) {
+							setShares(seat, chain, shares[seat]![chain] + held[chain]);
+							seats[seat]!.stock[chain].founded += held[chain];
+						}
+					}
+				});
 				break;
 			case "grew":
 				grow(entry.chain, entry.size);
@@ -226,7 +249,7 @@ export function summarize(state: GameState): GameSummary {
 					turn,
 					seat: entry.seat,
 					byBank: entry.byBank === true,
-					tile: tileLabel(entry.tile),
+					tile: tileLabel(entry.tile, gridOf(state.board)),
 					sizes: entry.sizes,
 					survivor: CHAIN_IDS[0]!,
 					settlements: [],
@@ -242,8 +265,7 @@ export function summarize(state: GameState): GameSummary {
 				const holdings = shares.map((s) => s[entry.chain]);
 				const all = entry.bank ? [...holdings, entry.bank.shares] : holdings;
 				const places = placesFor(all);
-				const major = majorityBonus(entry.chain, entry.size);
-				const minor = minorityBonus(entry.chain, entry.size);
+				const [major = 0, minor = 0] = bonusAmounts(state.options, entry.chain, entry.size);
 				settlement = {
 					chain: entry.chain,
 					turn,
@@ -336,9 +358,22 @@ export function summarize(state: GameState): GameSummary {
 				setShares(entry.seat, entry.to, shares[entry.seat]![entry.to] + entry.count);
 				break;
 			}
+			case "soldStock": {
+				const s = seats[entry.seat]!;
+				s.turnSales += entry.proceeds;
+				cash[entry.seat]! += entry.proceeds;
+				s.stock[entry.chain].sold += entry.count;
+				setShares(entry.seat, entry.chain, shares[entry.seat]![entry.chain] - entry.count);
+				break;
+			}
 			case "bought":
-				seats[entry.seat]!.buys += entry.cost;
+				seats[entry.seat]!.buys += entry.cost + (entry.gaveValue ?? 0);
+				seats[entry.seat]!.swapNet += entry.gaveValue ?? 0;
 				cash[entry.seat]! -= entry.cost;
+				for (const [chain, count] of Object.entries(entry.gave ?? {}) as [ChainId, number][]) {
+					seats[entry.seat]!.stock[chain].swappedOut += count;
+					setShares(entry.seat, chain, shares[entry.seat]![chain] - count);
+				}
 				for (const chain of CHAIN_IDS) {
 					const count = entry.shares[chain] ?? 0;
 					if (count > 0) {

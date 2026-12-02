@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { activeChains } from "./board.js";
 import { CHAIN_IDS } from "./config.js";
 import { initGame } from "./setup.js";
-import { neighbours } from "./tiles.js";
+import { GRIDS, neighbours } from "./tiles.js";
 import { checkInvariants } from "./test/helpers.js";
 
 test("§1/§3 each player starts with $6,000, 6 tiles and no stock; the bank holds 25 of each chain", () => {
@@ -34,7 +34,7 @@ test("§3.2 turn-order tiles stay loose even when two of them are adjacent", () 
 		const state = initGame(6, {}, `adjacent-${i}`);
 		const entry = state.log.find((e) => e.type === "turnOrder");
 		assert.ok(entry?.type === "turnOrder");
-		const adjacent = entry.tiles.some((tile) => neighbours(tile).some((n) => entry.tiles.includes(n)));
+		const adjacent = entry.tiles.some((tile) => neighbours(tile, GRIDS.classic).some((n) => entry.tiles.includes(n)));
 		if (adjacent) {
 			found = true;
 			assert.deepEqual(activeChains(state.board), []);

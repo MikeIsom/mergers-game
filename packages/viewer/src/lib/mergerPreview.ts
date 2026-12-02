@@ -13,7 +13,7 @@ export function mergerPreview(state: GameState) {
 	return {
 		chain: merger.survivor,
 		size,
-		beforePrice: sharePrice(merger.survivor, merger.sizes[merger.survivor]!),
-		price: sharePrice(merger.survivor, size),
+		beforePrice: sharePrice(state.options, merger.survivor, merger.sizes[merger.survivor]!),
+		price: sharePrice(state.options, merger.survivor, size),
 	};
 }

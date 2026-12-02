@@ -34,19 +34,19 @@ const TOWER_41 = chainAt("tower", [
 
 test("§11.1 end condition: a chain of 41 or more tiles, even with open chains on the board", () => {
 	const state = scenario({ board: { ...TOWER_41, ...chainAt("luxor", ["1G", "2G"]) }, hands: [["9I"]] });
-	assert.equal(endConditionHolds(state.board), true);
+	assert.equal(endConditionHolds(state.board, 41), true);
 });
 
 test("§11.1 end condition: every active chain is safe", () => {
 	const both = scenario({ board: { ...SAFE_TOWER, ...chainAt("luxor", row("C", 1, 11)) }, hands: [["9I"]] });
-	assert.equal(endConditionHolds(both.board), true);
+	assert.equal(endConditionHolds(both.board, 41), true);
 	const oneOpen = scenario({ board: { ...SAFE_TOWER, ...chainAt("luxor", ["1G", "2G"]) }, hands: [["9I"]] });
-	assert.equal(endConditionHolds(oneOpen.board), false);
+	assert.equal(endConditionHolds(oneOpen.board, 41), false);
 });
 
 test("§11.1 end condition: never holds with no chain on the board", () => {
 	const state = scenario({ board: { "1A": "loose" }, hands: [["9I"]] });
-	assert.equal(endConditionHolds(state.board), false);
+	assert.equal(endConditionHolds(state.board, 41), false);
 });
 
 test("§11.1 the end may be announced before placing, then the turn finishes normally", () => {

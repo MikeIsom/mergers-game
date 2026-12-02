@@ -1,10 +1,16 @@
-# Acquire achievement artwork — revision 2
+# Acquire achievement artwork — revision 3
 
 Issue: <https://codeberg.org/boardgamers/boardgamers/issues/595>
 
 Seventeen original vector compositions replace the text icons in engine 0.0.10
 (previously 0.0.9, achievement revision 1). IDs, names, descriptions, eligibility
 and evaluator are unchanged. No publication has been performed by this change.
+
+Revision 3 adds nine compositions for the new definitions (edition and large-board
+victories, refounding, four-chain mergers, 13-share sales, $70k and $100k). The 17
+revision-2 SVGs and PNGs are byte-identical; `test-achievement-art.mjs` checks this
+against the revision-2 manifest. The manifest's `engineVersion` follows
+`packages/engine/package.json`, so rerun the generator after the release version bump.
 
 ## Sources and licence
 
@@ -44,10 +50,20 @@ licences); no font file is redistributed. The SVGs are editable source exports.
   one hotel stands for Imperial OR Continental, never a requirement for both.
 - Cash: closed ledger/counting tray versus open treasury with bundled notes.
   Threshold numerals are supplementary; no victory decoration on economic awards.
+  $70k adds a third bundle to the treasury; $100k fills it with stacked gold bars.
+- Editions and big board: the crowned board with a gold ribbon naming 1962, Lloyd's or
+  2016; the big board instead has four outward arrows and a 14×10 ribbon.
+- Refounding: a faded former tower, an arrow, then the same cyan tower rebuilt.
+- Four-chain merger: the three-chain composition with a fourth, gold group converging.
+- Thirteen shares: four certificates with a gold seal, flowing to the settlement tray.
 
 ## Reproduction and checks
 
-Use Python 3 with CairoSVG 2.8.2, Pillow 11.3.0, system Cairo and DejaVu Sans:
+Use Python 3 with CairoSVG 2.8.2, Pillow 11.3.0, system Cairo and DejaVu Sans.
+Without a loadable Cairo library (typical on Windows), the generator keeps every PNG whose
+SVG hash matches the existing manifest and renders new or changed SVGs with Playwright
+Chromium through `scripts/render-achievement-art.mjs` (run `pnpm install` first). Revision 3's
+nine new PNGs were rendered that way; their numerals fall back from DejaVu Sans to Verdana.
 
 ```sh
 python3 scripts/generate-achievement-art.py
@@ -64,9 +80,9 @@ For an extracted tarball, set `ACQUIRE_PACKED_WRAPPER` to its absolute
 seedrandom dependency installed. The test validates protocol schema, exact key
 coverage, explicit game/version/revision and source-pictogram hash assertions,
 asset hashes, full Pillow pixel decode/dimensions of all PNGs and contact sheets,
-actual pictogram inclusion and byte-identical baseline definitions/evaluator.
+actual pictogram inclusion and unchanged revision-2 artwork.
 Set `PYTHON` to the existing generator virtualenv's Python when running the Node
-test if Pillow is not installed on the default `python3`. Existing 288 engine tests cover awards,
+test if Pillow is not installed on the default `python3`. The engine tests cover awards,
 thresholds, team/four-hands ownership and engine regressions.
 
 `contact-32.png`, `contact-48.png`, `contact-64.png` and `contact-160.png` show

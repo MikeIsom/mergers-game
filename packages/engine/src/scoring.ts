@@ -15,7 +15,13 @@ export function endConditionMet(state: GameState): boolean {
  * autoEnd (§15) the game ends by itself instead, so there is nothing to announce.
  */
 export function canAnnounce(state: GameState): boolean {
-	return !state.options.autoEnd && state.endAnnounced === null && endConditionMet(state);
+	// rules.md §17.1: a Lloyd's game is never announced over; it ends when the tiles run out.
+	return (
+		!state.options.autoEnd &&
+		state.options.edition !== "lloyds" &&
+		state.endAnnounced === null &&
+		endConditionMet(state)
+	);
 }
 
 /** rules.md §11.2. */
@@ -31,7 +37,7 @@ export function endGame(state: GameState, reason: EndReason): void {
 			if (shares === 0) {
 				continue;
 			}
-			const proceeds = shares * sharePrice(chain, chainSize(state.board, chain));
+			const proceeds = shares * sharePrice(state.options, chain, chainSize(state.board, chain));
 			seat.cash += proceeds;
 			seat.shares[chain] = 0;
 			state.bank[chain] += shares;

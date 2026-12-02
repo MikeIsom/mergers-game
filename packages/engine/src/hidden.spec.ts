@@ -4,7 +4,7 @@ import { CHAIN_IDS } from "./config.js";
 import { legalMoves } from "./legal.js";
 import { applyMove, currentSeat } from "./moves.js";
 import { initGame } from "./setup.js";
-import { parseTile } from "./tiles.js";
+import { GRIDS, parseTile } from "./tiles.js";
 import { chainAt, scenario } from "./test/helpers.js";
 import type { GameState, LogEntry } from "./types.js";
 import { simpleLine } from "./simple.js";
@@ -214,7 +214,7 @@ function loggedTiles(entry: LogEntry): number[] {
 		case "bonuses":
 			return entry.bank?.tile != null ? [entry.bank.tile] : [];
 		case "move":
-			return entry.move.type === "place" ? [parseTile(entry.move.tile)!] : [];
+			return entry.move.type === "place" ? [parseTile(entry.move.tile, GRIDS.classic)!] : [];
 		default:
 			return [];
 	}
@@ -256,7 +256,7 @@ test("§13 simple lines never name a tile still in the pool or a hand, or reveal
 					const line = entry.simple;
 					assert.ok(line && !/^[[{"]/.test(line), `${entry.type} has a plain-text simple line`);
 					for (const label of line.match(TILE_LABEL) ?? []) {
-						assert.ok(!secret.has(parseTile(label)!), `§13 "${line}" names a private tile`);
+						assert.ok(!secret.has(parseTile(label, GRIDS.classic)!), `§13 "${line}" names a private tile`);
 					}
 					if (entry.type === "drew") {
 						assert.equal(line.match(TILE_LABEL), null, "§13 draws only show how many");

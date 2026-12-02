@@ -6,7 +6,8 @@
 
 	let { state: game }: { state: GameState } = $props();
 
-	const table = priceTable();
+	const table = $derived(priceTable(game.options, game.board.length));
+	const places = $derived(table[0]?.bonuses.length ?? 2);
 	const store = useStore();
 	const t = $derived(store.lang.t);
 	const money = $derived(store.lang.money);
@@ -41,6 +42,7 @@
 					<th class="num" scope="col">{t("prices.price")}</th>
 					<th class="num" scope="col">{t("prices.first")}</th>
 					<th class="num" scope="col">{t("prices.second")}</th>
+					{#if places > 2}<th class="num" scope="col">{t("prices.third")}</th>{/if}
 				</tr>
 			</thead>
 			<tbody>
@@ -58,8 +60,7 @@
 							</td>
 						{/each}
 						<td class="num">{money(row.price)}</td>
-						<td class="num">{money(row.first)}</td>
-						<td class="num">{money(row.second)}</td>
+						{#each row.bonuses as bonus, place (place)}<td class="num">{money(bonus)}</td>{/each}
 					</tr>
 				{/each}
 			</tbody>

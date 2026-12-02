@@ -14,12 +14,22 @@ export function achievementDefinitions(): AchievementManifest {
 		]),
 		["team-win", "Partners in profit", "Win a completed team game, including a shared victory.", "DEAL"],
 		["four-hands-win", "Two portfolios", "Win a completed four-hands game, including a shared victory.", "WIN"],
+		["win-1962", "1962 victor", "Win a completed game under the 1962 rules, including a shared victory.", "WIN"],
+		["win-lloyds", "Lloyd's victor", "Win a completed game under Lloyd's rules, including a shared victory.", "WIN"],
+		["win-2016", "2016 victor", "Win a completed game under the 2016 rules, including a shared victory.", "WIN"],
+		[
+			"win-large-board",
+			"Big board victor",
+			"Win a completed game on the large 14×10 board, including a shared victory.",
+			"WIN",
+		],
 		[
 			"found-three-chains",
 			"Hotel developer",
 			"Found three distinct hotel chains with one seat in a completed game.",
 			"HOTL",
 		],
+		["refound-chain", "Grand reopening", "Found the same hotel chain twice with one seat in a completed game.", "HOTL"],
 		[
 			"make-merger",
 			"Deal maker",
@@ -33,6 +43,12 @@ export function achievementDefinitions(): AchievementManifest {
 			"DEAL",
 		],
 		[
+			"four-chain-merger",
+			"Mega deal",
+			"Place a tile merging four chains in a completed game (bank tiles excluded).",
+			"DEAL",
+		],
+		[
 			"trade-six-shares",
 			"Trade up",
 			"Trade at least six defunct shares for survivor stock in one merger disposal in a completed game.",
@@ -43,6 +59,12 @@ export function achievementDefinitions(): AchievementManifest {
 			"Major investor",
 			"Sell at least ten shares of one chain from one seat at final scoring.",
 			"10",
+		],
+		[
+			"thirteen-share-investor",
+			"Controlling interest",
+			"Sell at least thirteen shares of one chain from one seat at final scoring.",
+			"13",
 		],
 		[
 			"three-chain-portfolio",
@@ -68,9 +90,21 @@ export function achievementDefinitions(): AchievementManifest {
 			"Finish a completed game with at least $50,000 cash in one seat after final scoring.",
 			"CASH",
 		],
+		[
+			"seventy-thousand",
+			"Hotel empire",
+			"Finish a completed game with at least $70,000 cash in one seat after final scoring.",
+			"CASH",
+		],
+		[
+			"hundred-thousand",
+			"Hotel dynasty",
+			"Finish a completed game with at least $100,000 cash in one seat after final scoring.",
+			"CASH",
+		],
 	];
 	return {
-		revision: 2,
+		revision: 3,
 		achievements: definitions.map(([id, name, description]) => ({
 			id: id!,
 			name: name!,
@@ -113,21 +147,32 @@ export function achievements(data: GameState): SeatAchievements[] {
 			if (data.players === 2 && data.options.twoPlayerMode === "fourHands") {
 				earned.add("four-hands-win");
 			}
+			if (data.options.edition) {
+				earned.add(`win-${data.options.edition}`);
+			}
+			if (data.options.boardSize === "large") {
+				earned.add("win-large-board");
+			}
 		}
 		for (const seat of seats) {
 			const founded = new Set<string>();
+			let refounded = false;
 			const sold = new Set<string>();
 			for (const entry of data.log) {
 				if (!("seat" in entry) || entry.seat !== seat) {
 					continue;
 				}
 				if (entry.type === "founded") {
+					refounded ||= founded.has(entry.chain);
 					founded.add(entry.chain);
 				}
 				if (entry.type === "merger" && !entry.byBank) {
 					earned.add("make-merger");
 					if (Object.keys(entry.sizes).length >= 3) {
 						earned.add("three-chain-merger");
+					}
+					if (Object.keys(entry.sizes).length >= 4) {
+						earned.add("four-chain-merger");
 					}
 				}
 				if (entry.type === "disposed" && entry.traded >= 6) {
@@ -141,10 +186,16 @@ export function achievements(data: GameState): SeatAchievements[] {
 							earned.add("luxury-investor");
 						}
 					}
+					if (entry.shares >= 13) {
+						earned.add("thirteen-share-investor");
+					}
 				}
 			}
 			if (founded.size >= 3) {
 				earned.add("found-three-chains");
+			}
+			if (refounded) {
+				earned.add("refound-chain");
 			}
 			if (sold.size >= 3) {
 				earned.add("three-chain-portfolio");
@@ -154,6 +205,12 @@ export function achievements(data: GameState): SeatAchievements[] {
 			}
 			if (data.seats[seat]!.cash >= 50000) {
 				earned.add("fifty-thousand");
+			}
+			if (data.seats[seat]!.cash >= 70000) {
+				earned.add("seventy-thousand");
+			}
+			if (data.seats[seat]!.cash >= 100000) {
+				earned.add("hundred-thousand");
 			}
 		}
 		return { seat: player, earned: order.filter((id) => earned.has(id)), outcome: win ? "win" : "loss" };

@@ -5,12 +5,13 @@ import {
 	currentSeat,
 	draftCanContinue,
 	dropPlayerSeats,
+	type GameState,
+	GRIDS,
 	initGame,
 	legalMoves,
+	type Move,
 	parseTile,
 	tileLabel,
-	type GameState,
-	type Move,
 } from "acquire-engine";
 import * as engine from "acquire-engine/wrapper";
 import { preparedPosition } from "../tutorial/lessons.ts";
@@ -180,7 +181,7 @@ test("only the turn's final step, or a placement that ends undo, asks for review
 	const seat = quiet.activeSeat;
 	quiet.board.fill(null);
 	const tile = quiet.seats[seat]!.hand[0]!;
-	const lone: Move = { type: "place", tile: tileLabel(tile) };
+	const lone: Move = { type: "place", tile: tileLabel(tile, GRIDS.classic) };
 	assert.equal(moveOutcome(engine.stripSecret(quiet, seat), lone, seat).endsTurn, true);
 	assert.equal(review(engine.stripSecret(quiet, seat), lone, seat), undefined);
 
@@ -188,7 +189,7 @@ test("only the turn's final step, or a placement that ends undo, asks for review
 	const two = initGame(3, { twoTiles: true }, "two");
 	two.board.fill(null);
 	const turnSeat = two.activeSeat;
-	two.seats[turnSeat]!.hand = ["1A", "5E", "9I"].map((label) => parseTile(label)!);
+	two.seats[turnSeat]!.hand = ["1A", "5E", "9I"].map((label) => parseTile(label, GRIDS.classic)!);
 	applyMove(two, { type: "place", tile: "1A" }, turnSeat);
 	const second: Move = { type: "place", tile: "5E" };
 	assert.equal(two.phase, "place");
@@ -199,7 +200,7 @@ test("only the turn's final step, or a placement that ends undo, asks for review
 test("a placement that pays merger bonuses after an undoable move warns before undo ends", () => {
 	const full = preparedPosition("mergers");
 	full.options = { ...full.options, twoTiles: true };
-	full.seats[0]!.hand = [parseTile("12I")!, parseTile("4A")!];
+	full.seats[0]!.hand = [parseTile("12I", GRIDS.classic)!, parseTile("4A", GRIDS.classic)!];
 	applyMove(full, { type: "place", tile: "12I" }, 0);
 	const view = engine.stripSecret(full, 0);
 	const merge: Move = { type: "place", tile: "4A" };
@@ -210,7 +211,7 @@ test("a placement that pays merger bonuses after an undoable move warns before u
 
 test("a merger tile placed as the turn's first move is confirmed before bonuses are paid", () => {
 	const full = preparedPosition("mergers");
-	full.seats[0]!.hand = [parseTile("4A")!, parseTile("12I")!];
+	full.seats[0]!.hand = [parseTile("4A", GRIDS.classic)!, parseTile("12I", GRIDS.classic)!];
 	const view = engine.stripSecret(full, 0);
 	const merge: Move = { type: "place", tile: "4A" };
 	assert.deepEqual(moveOutcome(view, merge, 0), { commits: true, endsTurn: false, endsGame: false });

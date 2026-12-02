@@ -1,14 +1,15 @@
 import {
+	type ChainId,
 	CHAINS,
-	HIDDEN,
-	PUBLIC_HOLDINGS_OVERRIDE,
 	currentSeat,
+	type GameState,
+	gridOf,
+	HIDDEN,
+	type LogEntry,
 	merger,
+	PUBLIC_HOLDINGS_OVERRIDE,
 	secondPlacementDue,
 	tileLabel,
-	type ChainId,
-	type GameState,
-	type LogEntry,
 } from "acquire-engine";
 import { formatMoney, joinList, translate, type Locale, type MessageKey, type Params } from "./i18n.ts";
 
@@ -109,7 +110,7 @@ export function describeEntry(
 		}
 		case "turnOrder":
 			return t("log.turnOrder", {
-				tiles: list(entry.tiles.map((tile, i) => `${seat(i)} ${tileLabel(tile)}`)),
+				tiles: list(entry.tiles.map((tile, i) => `${seat(i)} ${tileLabel(tile, gridOf(state.board))}`)),
 				name: seat(entry.first),
 			});
 		case "turn":
@@ -132,19 +133,24 @@ export function describeEntry(
 		}
 		case "skipPlace":
 			return t("log.skipPlace", { name: seat(entry.seat) });
-		case "founded":
-			return t(entry.bonus ? "log.founded" : "log.foundedNoShare", {
-				name: seat(entry.seat),
-				chain: chain(entry.chain),
-				tiles: tiles(entry.size),
-			});
+		case "founded": {
+			const values = { name: seat(entry.seat), chain: chain(entry.chain), tiles: tiles(entry.size) };
+			if (entry.cash) {
+				return t("log.foundedCash", { ...values, cash: money(entry.cash) });
+			}
+			// rules.md §17.3: founders get no share in 1962, so there is nothing to explain.
+			return t(
+				entry.bonus ? "log.founded" : state.options.edition === "1962" ? "log.foundedPlain" : "log.foundedNoShare",
+				values
+			);
+		}
 		case "grew":
 			return t("log.grew", { chain: chain(entry.chain), tiles: tiles(entry.size) });
 		case "merger": {
 			const chains = list(Object.entries(entry.sizes).map(([id, size]) => `${chain(id as ChainId)} (${size})`));
 			return entry.byBank
-				? t("log.mergerBank", { tile: tileLabel(entry.tile), chains })
-				: t("log.merger", { name: seat(entry.seat), tile: tileLabel(entry.tile), chains });
+				? t("log.mergerBank", { tile: tileLabel(entry.tile, gridOf(state.board)), chains })
+				: t("log.merger", { name: seat(entry.seat), tile: tileLabel(entry.tile, gridOf(state.board)), chains });
 		}
 		case "mergerPlan":
 			return t("log.mergerPlan", { survivor: chain(entry.survivor), chains: list(entry.defunct.map(chain)) });
@@ -157,7 +163,7 @@ export function describeEntry(
 				line +=
 					entry.bank.tile === null
 						? t("log.bankHeldEmpty")
-						: t("log.bankHeld", { count: entry.bank.shares, tile: tileLabel(entry.bank.tile) });
+						: t("log.bankHeld", { count: entry.bank.shares, tile: tileLabel(entry.bank.tile, gridOf(state.board)) });
 				if (entry.bank.amount > 0) {
 					line += t("log.bankKept", { amount: money(entry.bank.amount) });
 				}
@@ -177,7 +183,7 @@ export function describeEntry(
 		case "merged":
 			return t("log.merged", { chain: chain(entry.survivor), tiles: tiles(entry.size) });
 		case "bankTile":
-			return t(BANK_TILE_KEYS[entry.result], { tile: tileLabel(entry.tile) });
+			return t(BANK_TILE_KEYS[entry.result], { tile: tileLabel(entry.tile, gridOf(state.board)) });
 		case "swapped":
 			return t("log.swapped", {
 				name: seat(entry.seat),
@@ -189,14 +195,46 @@ export function describeEntry(
 						? t("swap.even")
 						: t(entry.cost > 0 ? "swap.pay" : "swap.receive", { amount: money(Math.abs(entry.cost)) }),
 			});
+		case "soldStock":
+			return t("log.soldStock", {
+				name: seat(entry.seat),
+				count: entry.count,
+				chain: chain(entry.chain),
+				cash: money(entry.proceeds),
+			});
 		case "bought": {
+			if (entry.hidden) {
+				return t("log.boughtHidden", { name: seat(entry.seat) });
+			}
 			const bought = Object.entries(entry.shares).map(([id, n]) => `${n} ${chain(id as ChainId)}`);
+			if (entry.gave) {
+				const gave = list(Object.entries(entry.gave).map(([id, n]) => `${n} ${chain(id as ChainId)}`));
+				return entry.cost < 0
+					? t("log.boughtTradedChange", {
+							name: seat(entry.seat),
+							shares: list(bought),
+							gave,
+							cost: money(-entry.cost),
+						})
+					: t("log.boughtTraded", { name: seat(entry.seat), shares: list(bought), gave, cost: money(entry.cost) });
+			}
 			return bought.length > 0
 				? t("log.bought", { name: seat(entry.seat), shares: list(bought), cost: money(entry.cost) })
 				: t("log.boughtNothing", { name: seat(entry.seat) });
 		}
+		case "dealt":
+			return t("log.dealt", { count: 60 / state.seats.length });
 		case "discarded":
-			return t("log.discarded", { name: seat(entry.seat), tiles: list(entry.tiles.map(tileLabel)) });
+			if (state.options.edition === "lloyds") {
+				return t("log.turnedOver", {
+					name: seat(entry.seat),
+					tiles: list(entry.tiles.map((tile) => tileLabel(tile, gridOf(state.board)))),
+				});
+			}
+			return t("log.discarded", {
+				name: seat(entry.seat),
+				tiles: list(entry.tiles.map((tile) => tileLabel(tile, gridOf(state.board)))),
+			});
 		case "drew":
 			return t("log.drew", { name: seat(entry.seat), count: entry.count });
 		case "dropped":

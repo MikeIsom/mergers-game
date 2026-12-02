@@ -24,6 +24,11 @@ const CASES: [number, Record<string, unknown>][] = [
 	[2, { twoPlayerMode: "fourHands" }],
 	[4, { teamPlay: true, stockSwap: "3", twoTiles: true }],
 	[6, { freeMergerOrder: true, disposalOrder: "shares", sharesPerTurn: "5" }],
+	[3, { stockSale: true }],
+	[4, { edition: "1962" }],
+	[3, { edition: "lloyds" }],
+	[4, { edition: "2016" }],
+	[3, { boardSize: "large" }],
 ];
 
 test("every seat's money sources add up to its final cash, in every mode", () => {
@@ -35,7 +40,10 @@ test("every seat's money sources add up to its final cash, in every mode", () =>
 			summary.seats.forEach((s, seat) => {
 				const bonuses = CHAIN_IDS.reduce((sum, c) => sum + s.bonusFirst[c] + s.bonusSecond[c], 0);
 				const finals = CHAIN_IDS.reduce((sum, c) => sum + s.finalSales[c], 0);
-				assert.equal(s.start + bonuses + s.mergerSales + finals + s.swapNet - s.buys, state.seats[seat]!.cash);
+				assert.equal(
+					s.start + bonuses + s.mergerSales + finals + s.swapNet + s.turnSales - s.buys,
+					state.seats[seat]!.cash
+				);
 			});
 			assert.equal(summary.timeline.at(-1)!.worth.join(), state.seats.map((s) => s.cash).join());
 		}

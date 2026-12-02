@@ -58,6 +58,7 @@ export function cueForEntries(entries: readonly LogEntry[]): SoundCue | undefine
 			(entry) =>
 				entry.type === "bonuses" ||
 				entry.type === "swapped" ||
+				entry.type === "soldStock" ||
 				(entry.type === "bought" && entry.cost > 0) ||
 				(entry.type === "disposed" && (entry.sold > 0 || entry.traded > 0))
 		)
