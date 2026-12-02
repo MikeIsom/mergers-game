@@ -98,9 +98,11 @@ for local review before publication. For an authorized release:
 3. For an engine change, run `pnpm --filter acquire-engine pack --pack-destination <release-dir>`.
    POST the raw tarball to `/api/admin/gameinfo/acquire/1/engine` with bearer authentication
    and `Content-Type: application/octet-stream`. Keep `engine.entryPoint` as `dist/wrapper.js`.
-   Upload the engine before the viewer when they change together.
-4. For a viewer change, use the platform repository's `scripts/publish-viewer.mjs` (normally
-   `../boardgamers-mono/scripts/publish-viewer.mjs`), with `--game acquire --version 1`, the
+   Upload the engine before the viewer when they change together. Upload new achievement
+   icons before the engine whose manifest names them (see docs/registering.md).
+4. For a viewer change, use `scripts/publish-viewer.mjs` from a current checkout of the platform
+   repository, <https://git.coyo.dev/boardgamers/boardgamers> (the old GitHub `boardgamers-mono`
+   mirror is frozen without it), with `--game acquire --version 1`, the
    built viewer directory, entry `acquire-viewer.iife.js`, style `acquire-viewer.css`, token
    file and a fresh record file. `--apply --activate` uploads and activates. It verifies hosted
    bytes, checks for concurrent viewer changes, and preserves other viewer settings. Exact

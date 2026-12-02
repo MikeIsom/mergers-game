@@ -19,6 +19,19 @@ Source: <https://github.com/boardgamers/mergers-game>. The live game is public; 
   Lloyd's purchases or the 1962 deal.
 - The English rules page is reorganised and covers the editions, board sizes and stock sale.
   Setup labels for the new options are English only.
+- `pnpm check` passed (327 engine and 76 viewer tests); browser checks passed 68 locale/viewport
+  combinations and 23 integration scenarios; the achievement art test verified all 26 assets.
+  The built engine played bot turns under every edition and the large board with stock sale.
+  Published source commit `a726a38`: uploaded the nine new achievement icons (the 17 existing
+  assets unchanged), engine `0.0.13`, activated viewer `0.0.25` (bundle
+  `split-742331b53eb48b38a0a2`), inserted the `edition`, `boardSize` and `stockSale`
+  declarations into the live options in local order, and updated the English CMS rules. The
+  public game info lists engine `0.0.13` with the 26-definition revision-3 manifest, which the
+  installer publishes only after loading the engine. Hosted engine, JS and CSS bytes match the
+  local artifacts. Apart from engine, viewer, options, achievement manifest and the nine new
+  assets, the final metadata matches the pre-release snapshot; it stays public with BGS
+  version `1` and `meta.bots: true`. Snapshots are ignored under
+  `release/publish/20261202-081934-a726a38/`.
 
 ## Bot seats (21 November 2026)
 
