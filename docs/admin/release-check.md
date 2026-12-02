@@ -1,7 +1,24 @@
-# Acquire — 21 November 2026
+# Acquire — 2 December 2026
 
-BGS registration: `acquire`, version `1`. Release artifacts: engine `0.0.12`, viewer `0.0.24`.
+BGS registration: `acquire`, version `1`. Release artifacts: engine `0.0.13`, viewer `0.0.25`.
 Source: <https://github.com/boardgamers/mergers-game>. The live game is public; preserve its current visibility when updating.
+
+## Editions, board sizes, stock sale and achievements (2 December 2026)
+
+- Engine `0.0.13` and viewer `0.0.25`. New setup options, all defaulting to the existing game:
+  **Rules** (`edition`: 1976 default, Lloyd's, 2016, 1962; rules.md §17), **Board size**
+  (`boardSize`: classic, small 10×8, large 14×10) and **Stock sale** (`stockSale`, off; §9.2).
+  Classic games keep their normalized options, log and exact replay.
+- Bot seats now use the Monte Carlo search bot over an improved heuristic (standings-first
+  buying, a share cap at a guaranteed majority, merger avoidance, stock sales and Lloyd's
+  holding estimates). Both decide from their own player's view only.
+- Achievement revision 3 adds nine definitions and icons (edition and large-board wins,
+  refounding, four-chain merger, 13-share final sale, $70k and $100k); the 17 existing
+  definitions and icons are unchanged.
+- `logSlice` now masks entries as a spectator sees them, so BGS's log data no longer carries
+  Lloyd's purchases or the 1962 deal.
+- The English rules page is reorganised and covers the editions, board sizes and stock sale.
+  Setup labels for the new options are English only.
 
 ## Bot seats (21 November 2026)
 
