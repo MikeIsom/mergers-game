@@ -283,6 +283,8 @@ Options that don't fit the number of players are ignored, and the log says so.
 ## Bots and players who leave
 
 Bot seats play by the same rules and decide only from what a player in their seat can see:
-never other players' tiles, hidden holdings or the tiles still to be drawn.
+never other players' tiles, hidden holdings or the tiles still to be drawn. With a limited log,
+bots remember earlier trades the way a player might, some better than others, and big trades
+stick longer.
 
 If a player leaves, the game plays on for them with safe defaults: it places their first playable tile, holds their stock in mergers, buys nothing and never announces the end. They are ranked below every player who stayed. When only one player is left, the game ends at once.

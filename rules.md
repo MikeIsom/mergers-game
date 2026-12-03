@@ -388,6 +388,11 @@ Each viewer must only receive information their player is entitled to.
   the start of their own previous turn. Setup entries (options, turn order) stay visible.
   Earlier entries are replaced by placeholders, keeping the log's length. The whole log is
   revealed when the game ends, and replay is only available after that.
+  **[DECISION]** Bot seats remember older entries the way a player might, imperfectly: each
+  holdings event (founding, buying, swapping, selling, merger payouts and disposals) that has
+  left the window is recalled with a chance that falls every round, at a rate that differs
+  between bots, and large trades are remembered for longer. Bots never recall anything their
+  player could not see when it happened.
 - **[DECISION] Scores during play:** Unless holdings are `public`, every player's score
   is 0 until the game ends, including at the `cash` and `cashAndShareCount` levels. At
   `public`, the score is projected net worth: cash,

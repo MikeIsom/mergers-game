@@ -51,8 +51,12 @@ Use Node 24 and pnpm 11. Inspect the working tree before editing and preserve un
 - Preserve two-player bank mode, four hands, team play and dropped-player behavior when changing rules.
 - BGS bot seats use the wrapper's `moveAI`, which plays one turn with the Monte Carlo search bot
   (`src/mcts.ts`, a fixed sample count so moves repeat) over the heuristic in `src/bot.ts`. Both
-  decide only from `viewFor` for their own player; `bot.spec.ts` and `mcts.spec.ts` check this by
-  disguising hidden information. BGS stops an engine call after 10 s and flags calls over 2 s.
+  decide only from their own player's view; `bot.spec.ts` and `mcts.spec.ts` check this by
+  disguising hidden information. With `limitedLog`, `botView` (`src/memory.ts`) puts back the
+  older public holdings events each bot still remembers, with recall varying by bot name.
+  BGS stops an engine call after 10 s and flags calls over 2 s, and every engine call waits
+  behind bot turns in one queue on the server. Time `moveAI` at six players on the large board
+  with five shares a turn and unlimited swaps, the slowest setup.
   Measure heuristic changes with `node dist-test/src/bot.bench.js <games> random|simple|bot`.
 - Rule editions (`edition`: Lloyd's, 2016, 1962) and board sizes (`boardSize`) live in
   `src/rules.ts`, `src/prices.ts` and `src/tiles.ts` (rules.md §17). Board geometry comes from the

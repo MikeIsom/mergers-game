@@ -1,7 +1,24 @@
 # Acquire — 2 December 2026
 
-BGS registration: `acquire`, version `1`. Release artifacts: engine `0.0.13`, viewer `0.0.25`.
+BGS registration: `acquire`, version `1`. Release artifacts: engine `0.0.14`, viewer `0.0.25`.
 Source: <https://github.com/boardgamers/mergers-game>. The live game is public; preserve its current visibility when updating.
+
+## Faster bots with memory (2 December 2026)
+
+- Engine `0.0.14` only. A slow bot turn delayed the next engine call in game
+  Open-acquire-7978787b (a SlowEngineCall of 5.8 s, the only engine incident): BGS queues every
+  engine call behind bot turns. Legal moves are now built valid instead of rejecting candidates
+  one by one, and the bot caches chain valuations and standings. Bot moves are unchanged: 5,161
+  heuristic and 1,301 search decisions match the previous engine, and legal moves match in
+  11,814 states. The slowest turn found at six players on the large board with five shares a
+  turn and unlimited swaps fell from 6.7 s to 0.84 s (median 0.24 s) on the development PC.
+- With a limited log, bots remember older public trades the way a player might
+  (`src/memory.ts`): each bot's recall depends on its name, memories fade by round, and big
+  trades stick longer. Bots without memory forgot unlimited swaps once they scrolled out of the
+  log. Bots also value a share lead more when it is safe. Search-bot A/B over 420 games each:
+  memory won 288 to 132 in limited-log games; the new valuation won 235 to 187 in mixed setups.
+  Strength against human players is unmeasured. Rules, options and saved games are unchanged.
+- The English rules page notes bot memory.
 
 ## Editions, board sizes, stock sale and achievements (2 December 2026)
 

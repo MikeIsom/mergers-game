@@ -1,6 +1,6 @@
 {
 	"game": "acquire",
-	"engineVersion": "0.0.13",
+	"engineVersion": "0.0.14",
 	"revision": 3,
 	"pictogram": {
 		"path": "docs/admin/pictogram.svg",
