@@ -19,6 +19,16 @@ Source: <https://github.com/boardgamers/mergers-game>. The live game is public; 
   memory won 288 to 132 in limited-log games; the new valuation won 235 to 187 in mixed setups.
   Strength against human players is unmeasured. Rules, options and saved games are unchanged.
 - The English rules page notes bot memory.
+- `pnpm check` passed (333 engine and 76 viewer tests) and the achievement art test verified all
+  26 assets; the packed engine's `dist` matches the build, which played a six-bot limited-log
+  game on the large board to the end (slowest turn 465 ms). Published source commit `736022c`:
+  uploaded engine `0.0.14` only (viewer stays `0.0.25`, options unchanged) and updated the
+  English CMS rules (title and visibility preserved). The hosted archive matches the local
+  tarball; apart from `engine.package`, the live metadata matches the pre-release snapshot and
+  stays public with BGS version `1` and `meta.bots: true`. The public game info lists engine
+  `0.0.14`; the achievement manifest is unchanged, so it gives no installer evidence, and host
+  activation was not checked. Snapshots are ignored under
+  `release/publish/20261202-210418-736022c/`.
 
 ## Editions, board sizes, stock sale and achievements (2 December 2026)
 
