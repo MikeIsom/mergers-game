@@ -177,6 +177,15 @@ bank at the current price, before buying. Only chains on the board can be sold. 
 sell from several chains, and spend the money on that turn's purchases. Sales can be undone
 until you finish buying.
 
+### Third bonus
+
+The third-largest shareholder also gets a bonus of 2.5× the share price, rounded to the
+nearest $100 ($200 pays $500, $300 pays $800). An only shareholder still gets just the 1st
+and 2nd bonuses, and with only two shareholders nobody gets the third. Tied shareholders
+split every bonus their places cover: a tie for biggest splits the 1st and 2nd bonuses and
+the next shareholder gets the third; a tie for second splits the 2nd and 3rd; a tie for
+third splits the 3rd. Not available with the 2016 edition, which has its own three bonuses.
+
 ### Merger order
 
 - **Merging player chooses the order:** the merging player picks the order of all the chains being taken over, whatever their sizes, instead of largest first.
@@ -247,14 +256,16 @@ changes only what is listed here. Setup options an edition replaces are ignored,
 
 ## Board sizes
 
-The **Board size** setting changes the board and the chain sizes that depend on it. Prices
-and share counts don't change.
+The **Board size** setting changes the board and the chain sizes that depend on it. Share
+counts don't change, and neither do prices, except that on the large board chains of 51 or
+more tiles cost $100 more than at 41–50 ($1,100, $1,200 or $1,300 by tier), with bonuses to
+match.
 
 | Board | Squares | Safe at | Game can end at | Suits |
 | --- | --- | --- | --- | --- |
 | Classic (default) | 12×9 (108) | 11 tiles | 41 tiles | any game |
 | Small | 10×8 (80) | 9 tiles | 31 tiles | quicker games |
-| Large | 14×10 (140) | 13 tiles | 50 tiles | five or six players |
+| Large | 14×10 (140) | 13 tiles | 51 tiles | five or six players |
 
 The 2016 edition always uses its own 10×10 board.
 
@@ -274,15 +285,18 @@ The 2016 edition always uses its own 10×10 board.
 | Merging player chooses the order defunct chains are settled | Off / on | [Merger order](#merger-order) |
 | Merger stock decisions | Turn order (default), largest holding first | [Merger order](#merger-order) |
 | End automatically when an end condition is met | Off / on | [Ending sooner](#ending-sooner) |
-| Chain size that ends the game | 41 (default), 31 | [Ending sooner](#ending-sooner) |
-| Team play | Off / on (4 players) | [Team play](#team-play) |
-| Two-player mode | Bank as third shareholder (default), four hands | [Two players](#two-players) |
+| Chain size that ends the game | 41 (default), 31; 51 on the large board | [Ending sooner](#ending-sooner), [Board sizes](#board-sizes) |
+| Tertiary share rewards | Off / on | [Third bonus](#third-bonus) |
+| Team play | Off / on (4 players only) | [Team play](#team-play) |
+| Two-player mode | Bank as third shareholder (default), four hands (2 players only) | [Two players](#two-players) |
 
 Options that don't fit the number of players are ignored, and the log says so.
 
 ## Bots and players who leave
 
 Bot seats play by the same rules and decide only from what a player in their seat can see:
-never other players' tiles, hidden holdings or the tiles still to be drawn.
+never other players' tiles, hidden holdings or the tiles still to be drawn. With a limited log,
+bots remember earlier trades the way a player might, some better than others, and big trades
+stick longer.
 
 If a player leaves, the game plays on for them with safe defaults: it places their first playable tile, holds their stock in mergers, buys nothing and never announces the end. They are ranked below every player who stayed. When only one player is left, the game ends at once.
