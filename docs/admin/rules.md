@@ -194,7 +194,7 @@ third splits the 3rd. Not available with the 2016 edition, which has its own thr
 ### Ending sooner
 
 - **End automatically:** the game ends at the end of the turn in which an end condition is first met, with no announcement.
-- **Chain size that ends the game:** 31 tiles instead of 41, on the classic board, for a shorter game. Safe size and prices don't change.
+- **Chain size that ends the game:** 31 tiles instead of 41, on the classic board, for a shorter game. On the large board, 41 or 31 instead of 51. Safe size and prices don't change.
 
 ### Team play
 
@@ -265,7 +265,7 @@ match.
 | --- | --- | --- | --- | --- |
 | Classic (default) | 12×9 (108) | 11 tiles | 41 tiles | any game |
 | Small | 10×8 (80) | 9 tiles | 31 tiles | quicker games |
-| Large | 14×10 (140) | 13 tiles | 51 tiles | five or six players |
+| Large | 14×10 (140) | 13 tiles | 51 tiles (or 41 or 31) | five or six players |
 
 The 2016 edition always uses its own 10×10 board.
 
@@ -285,7 +285,7 @@ The 2016 edition always uses its own 10×10 board.
 | Merging player chooses the order defunct chains are settled | Off / on | [Merger order](#merger-order) |
 | Merger stock decisions | Turn order (default), largest holding first | [Merger order](#merger-order) |
 | End automatically when an end condition is met | Off / on | [Ending sooner](#ending-sooner) |
-| Chain size that ends the game | 41 (default), 31; 51 on the large board | [Ending sooner](#ending-sooner), [Board sizes](#board-sizes) |
+| Chain size that ends the game | 41 (default), 31; on the large board 51 (default), 41 or 31 | [Ending sooner](#ending-sooner), [Board sizes](#board-sizes) |
 | Tertiary share rewards | Off / on | [Third bonus](#third-bonus) |
 | Team play | Off / on (4 players only) | [Team play](#team-play) |
 | Two-player mode | Bank as third shareholder (default), four hands (2 players only) | [Two players](#two-players) |

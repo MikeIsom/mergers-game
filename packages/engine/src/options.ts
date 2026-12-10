@@ -70,8 +70,12 @@ export const DEFAULT_OPTIONS: GameOptions = {
 };
 
 const END_SIZES = [41, 31];
-/** rules.md §11.1: large boards with the 51+ bracket end at 51, the endSize setting's only choice there. */
+/** rules.md §11.1: large boards with the 51+ bracket end at 51 by default and may also end at 41 or 31. */
 const LARGE_END = 51;
+/** The large board's shorter endings. Their own item names let the setup form switch to 51 when
+ * the large board is chosen (the classic "41" item is then unavailable), and leave plain "41" and
+ * "31", which large-board games ignored when the 51+ bracket arrived, replaying unchanged. */
+const LARGE_ENDS: Record<string, number> = { large41: 41, large31: 31 };
 const HAND_SIZES = [6, 8, 10, 12, "6", "8", "10", "12"];
 
 /** The optionIgnored reason when Lloyd's overrides a holdings level. */
@@ -182,10 +186,14 @@ export function normalizeOptions(
 	}
 
 	if (raw.endSize !== undefined) {
+		const key = String(raw.endSize);
+		const large = Object.hasOwn(LARGE_ENDS, key) ? LARGE_ENDS[key] : undefined;
 		const size = Number(raw.endSize);
-		if (size === LARGE_END) {
+		if (large !== undefined || size === LARGE_END) {
 			if (!options.bracket51) {
 				ignored.push({ option: "endSize", value: raw.endSize, reason: "only applies to the large board" });
+			} else if (large !== undefined) {
+				options.endSize = large;
 			}
 		} else if (END_SIZES.includes(size) && options.endSize === GRIDS.classic.end) {
 			options.endSize = size;
