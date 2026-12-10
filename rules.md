@@ -222,6 +222,12 @@ the major tier's is plus $200. The 1st bonus is always 10 × the share price and
 bonus is 5 × the share price. The engine may compute prices from this formula, but tests
 must check every row of the table above.
 
+**Large board (§15 `boardSize: large`):** the board has room for bigger chains, so a 51+
+bracket follows 41–50 at $100 more: $1,100 minor, $1,200 medium, $1,300 major, with bonuses
+at the usual multiples. Every edition that uses the large board, 1962 included, adds it.
+**[DECISION]** Large-board games created before this bracket record no `bracket51` option;
+they keep 41+ as their top bracket and their end size of 50 (§15), so they replay exactly.
+
 **[DECISION]** Chain names and tier assignments live in a single config table so they
 can be renamed later without touching game logic.
 
@@ -288,6 +294,18 @@ being scored.
   next $100. **[DECISION]** The original rules only specify rounding for a first-place
   tie; this applies the same rule to second-place ties.
 - Players with zero shares never receive a bonus.
+
+### 10.1 Optional tertiary bonus (house rule)
+
+With `tertiaryBonus` (§15), a third bonus of 2.5 × the share price, rounded to the nearest
+$100 (so a $50 remainder rounds up: $200 pays $500, $300 pays $800), goes to the
+third-largest holder. A sole holder still receives only the majority and minority bonuses.
+Tied players share every place they jointly occupy, rounding each split share up to $100:
+a tie for first splits the first and second bonuses and the next holder takes the third; a
+tie for second splits the second and third; a tie for third splits the third. With only two
+holders the third bonus is not paid. In two-player bank mode the bank competes for it like
+any other holder (§12). The 2016 edition ignores the option, having its own three bonuses
+(§17.2).
 
 ## 11. Ending the Game
 
@@ -442,9 +460,10 @@ switches on one engine, not as separate code paths. Defaults reproduce the stand
 | `limitedLog` | true / false | false | The log shows only the current turn and the round before it until the game ends (house rule). See §13. |
 | `freeMergerOrder` | true / false | false | The mergermaker chooses the order in which all defunct chains are resolved, regardless of size (house rule). See §7.2. |
 | `disposalOrder` | `turn` / `shares` | `turn` | `shares`: merger stock decisions go largest holding first, ties clockwise from the mergermaker (house rule). See §7.2. |
-| `endSize` | 41 / 31 | 41 | The chain size that triggers the end condition in §11.1. Setting 31 gives a shorter game (house rule). Does not change the safe size (11) or the price table. Only applies to the classic board; other boards use their own end size. |
+| `endSize` | 41 / 31 / 51 | 41 | The chain size that triggers the end condition in §11.1. Setting 31 gives a shorter game (house rule). Does not change the safe size (11) or the price table. 41 and 31 only apply to the classic board; 51 is the large board's end size and its only choice in setup. The small board ends at 31. |
+| `tertiaryBonus` | true / false | false | A third bonus of 2.5× the share price for the third-largest holder (house rule). See §10.1. Ignored by the 2016 edition. |
 | `edition` | `classic` / `lloyds` / `2016` / `1962` | `classic` | The rule edition (§17). `classic` is the 1976 rules this document describes, labelled "1976 (default)" in setup. Normalized options omit it for classic. |
-| `boardSize` | `classic` / `small` / `large` | `classic` | Board shape (house rule): classic 12×9 (108 tiles, safe at 11, ends at 41), small 10×8 (80 tiles, safe at 9, ends at 31) or large 14×10 (140 tiles, safe at 13, ends at 50). Prices are unchanged. Ignored by the 2016 edition, which has its own 10×10 board. Normalized options omit it for classic. |
+| `boardSize` | `classic` / `small` / `large` | `classic` | Board shape (house rule): classic 12×9 (108 tiles, safe at 11, ends at 41), small 10×8 (80 tiles, safe at 9, ends at 31) or large 14×10 (140 tiles, safe at 13, ends at 51, with a 51+ price bracket, §8). Other prices are unchanged. Ignored by the 2016 edition, which has its own 10×10 board. Normalized options omit it for classic. |
 
 **[DECISION]** Invalid combinations are never rejected. An option that does not apply to
 the player count (e.g. `teamPlay` with 5 players, or `twoPlayerMode: fourHands` with 3

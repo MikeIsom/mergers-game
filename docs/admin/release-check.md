@@ -1,7 +1,24 @@
-# Acquire — 2 December 2026
+# Acquire — 9 December 2026
 
-BGS registration: `acquire`, version `1`. Release artifacts: engine `0.0.14`, viewer `0.0.25`.
+BGS registration: `acquire`, version `1`. Release artifacts: engine `0.0.15`, viewer `0.0.26`.
 Source: <https://github.com/boardgamers/mergers-game>. The live game is public; preserve its current visibility when updating.
+
+## Third bonus, large-board 51+ bracket and setup fixes (9 December 2026)
+
+- Engine `0.0.15` and viewer `0.0.26`. New house rule `tertiaryBonus` (default off, ignored in
+  the 2016 edition): the third-largest holder gets 2.5× the share price rounded to the nearest
+  $100; a sole holder still takes only the first and second bonuses; ties share the places they
+  occupy (rules.md §10.1). Two-player bank mode includes the bank.
+- New large-board games get the 51+ price bracket ($100 above 41–50) and end at 51 (`bracket51`,
+  rules.md §8). Large-board games logged before keep 41+ as the top bracket and end at 50, and
+  replay exactly.
+- The post-game summary counts third bonuses and third places (also correcting 2016 games), and
+  works out tie losses from each place's amount.
+- Setup metadata: the third-bonus checkbox is hidden for the 2016 edition; two-player mode shows
+  only for two players and team play only for four; the large board offers only the 51-tile end;
+  labels use a typographic apostrophe, since BGS showed `Lloyd&#39;s`. BGS hides unavailable
+  controls; it cannot grey them out. Bot valuations include third bonuses, but bot strategy is
+  not tuned for them.
 
 ## Faster bots with memory (2 December 2026)
 

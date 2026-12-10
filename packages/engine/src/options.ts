@@ -8,6 +8,13 @@ export interface GameOptions {
 	edition?: Exclude<Edition, "classic">;
 	/** rules.md §15: a smaller or larger board than the classic 12×9. Omitted for classic. */
 	boardSize?: "small" | "large";
+	/**
+	 * rules.md §8: set in large-board games created since the 51+ price bracket, which also end
+	 * at 51. Large-board games logged before lack it, keeping 41+ as the top bracket and the end at 50.
+	 */
+	bracket51?: true;
+	/** rules.md §10.1: a third bonus of 2.5× the share price (house rule). Omitted when off. */
+	tertiaryBonus?: true;
 	/** Full public holdings (rules.md §13), also the highest holdingsVisibility level. */
 	publicHoldings: boolean;
 	/**
@@ -63,6 +70,8 @@ export const DEFAULT_OPTIONS: GameOptions = {
 };
 
 const END_SIZES = [41, 31];
+/** rules.md §11.1: large boards with the 51+ bracket end at 51, the endSize setting's only choice there. */
+const LARGE_END = 51;
 const HAND_SIZES = [6, 8, 10, 12, "6", "8", "10", "12"];
 
 /** The optionIgnored reason when Lloyd's overrides a holdings level. */
@@ -120,7 +129,10 @@ export function normalizeOptions(
 	} else if (raw.boardSize !== undefined && raw.boardSize !== "classic") {
 		ignored.push({ option: "boardSize", value: raw.boardSize, reason: "unknown value" });
 	}
-	options.endSize = gridFor(options).end;
+	if (options.boardSize === "large" && (recorded === undefined || recorded.bracket51 === true)) {
+		options.bracket51 = true;
+	}
+	options.endSize = options.bracket51 ? LARGE_END : gridFor(options).end;
 
 	// The legacy publicHoldings checkbox always means full public holdings and wins over the
 	// holdingsVisibility select. Only an intermediate level it overrides is reported: the
@@ -171,7 +183,11 @@ export function normalizeOptions(
 
 	if (raw.endSize !== undefined) {
 		const size = Number(raw.endSize);
-		if (END_SIZES.includes(size) && options.endSize === GRIDS.classic.end) {
+		if (size === LARGE_END) {
+			if (!options.bracket51) {
+				ignored.push({ option: "endSize", value: raw.endSize, reason: "only applies to the large board" });
+			}
+		} else if (END_SIZES.includes(size) && options.endSize === GRIDS.classic.end) {
 			options.endSize = size;
 		} else if (END_SIZES.includes(size)) {
 			if (size !== GRIDS.classic.end) {
@@ -200,6 +216,14 @@ export function normalizeOptions(
 
 	if (raw.stockSale === true && edition !== "lloyds") {
 		options.stockSale = true;
+	}
+
+	if (raw.tertiaryBonus === true) {
+		if (edition === "2016") {
+			ignored.push({ option: "tertiaryBonus", value: true, reason: "the 2016 edition has its own three bonuses" });
+		} else {
+			options.tertiaryBonus = true;
+		}
 	}
 
 	if (raw.sharesPerTurn !== undefined) {

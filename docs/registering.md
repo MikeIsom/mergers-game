@@ -204,6 +204,9 @@ declaration alone renders a control without implementing the rule.
    identically. Do not rename or repurpose an existing option/item key or rewrite ongoing
    games. Player-count restrictions belong in normalization; metadata also supports
    `requiredPlayers`, `requiredExpansion` and `requiredOption` for conditional setup controls.
+   BGS hides (it cannot grey out) an unavailable control and drops its value. Select items take
+   `requiredOption` too; when the chosen item becomes unavailable, the form falls back to the
+   default if available, else the first available item, as `endSize` does for the large board.
 4. Update the affected viewer controls and add the key to the explicit query-parameter
    lists in [dev.ts](../packages/viewer/src/dev.ts). Local `?stockSwap=3` works because that
    parser forwards it; arbitrary new query parameters are not forwarded automatically.

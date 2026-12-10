@@ -5,7 +5,7 @@ import { legalMoves } from "./legal.js";
 import { merger } from "./merger.js";
 import { currentSeat } from "./moves.js";
 import { sharePurchaseLimit } from "./options.js";
-import { bonusAmounts, sharePrice } from "./prices.js";
+import { bonusAmounts, sharePrice, soleBonus } from "./prices.js";
 import { sharesPerChain, type RuleOptions } from "./rules.js";
 import { gridOf, parseTile, type Tile } from "./tiles.js";
 import type { GameState, Move, Shares } from "./types.js";
@@ -295,7 +295,7 @@ function chainWorth(
 	const valued = realize === undefined ? size + ctx.growth[chain] : size;
 	const each = price(rules, chain, valued);
 	const amounts = bonusAmounts(rules, chain, valued);
-	const bonus = computeBonuses(holdings, amounts);
+	const bonus = computeBonuses(holdings, amounts, soleBonus(rules, amounts));
 	const weight = realize ?? (size >= ctx.safe ? 0.8 + 0.2 * ctx.progress : 0.45 + 0.45 * ctx.progress);
 	return holdings.map((count, seat) => {
 		const held =
@@ -416,7 +416,8 @@ function helpsRivals(ctx: Context, before: Model, after: Model): boolean {
 /** Pays a chain's bonuses and sells every holder's shares at its size, as a merger does. */
 function settle(model: Model, chain: ChainId, size: number): void {
 	const holdings = model.shares.map((s) => s[chain]);
-	const bonus = computeBonuses(holdings, bonusAmounts(model.rules, chain, size));
+	const amounts = bonusAmounts(model.rules, chain, size);
+	const bonus = computeBonuses(holdings, amounts, soleBonus(model.rules, amounts));
 	holdings.forEach((count, seat) => {
 		model.cash[seat]! += bonus[seat]! + count * price(model.rules, chain, size);
 		model.shares[seat]![chain] = 0;
