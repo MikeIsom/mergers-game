@@ -10,6 +10,13 @@ Source: <https://github.com/boardgamers/mergers-game>. The live game is public; 
   keep the form switching to 51 when the large board is chosen, and leave plain `41` and
   `31`, which large-board games created with engine `0.0.15` ignored, replaying unchanged.
   Large-board games from before the 51+ bracket ignore the new items.
+- `pnpm check` passed (340 engine and 78 viewer tests). Published source commit `dc81bb5`:
+  engine `0.0.16` (hosted archive matches the local tarball; viewer stays `0.0.26`), then,
+  about 90 seconds later, the new `endSize` items merged into the live options (no other field
+  changed; public, BGS version `1`) and the English CMS rules updated. The live form offers 41
+  and 31 on classic and small boards and switches to 51, with 41 and 31 as alternatives, on the
+  large board. Host activation was not checked. Snapshots are ignored under
+  `release/publish/20261209-205719-dc81bb5/`.
 
 ## Third bonus, large-board 51+ bracket and setup fixes (9 December 2026)
 
