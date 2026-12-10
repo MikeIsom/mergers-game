@@ -19,6 +19,18 @@ Source: <https://github.com/boardgamers/mergers-game>. The live game is public; 
   labels use a typographic apostrophe, since BGS showed `Lloyd&#39;s`. BGS hides unavailable
   controls; it cannot grey them out. Bot valuations include third bonuses, but bot strategy is
   not tuned for them.
+- `pnpm check` passed (339 engine and 78 viewer tests); browser checks passed (68
+  locale/viewport combinations, 23 scenarios), run against the dev server with `ACQUIRE_TEST_URL`
+  because `scripts/check-browser.mjs` cannot spawn `pnpm` on Windows. Published source commit
+  `28cecf2`: engine `0.0.15` (hosted archive matches the local tarball) and viewer `0.0.26`
+  (bundle `split-9234db59aa3154e9cfca`, verified and activated by the platform publisher). Merged
+  into the live options: `tertiaryBonus`, the `endSize` items, `requiredPlayers` on team play and
+  two-player mode, and the apostrophe labels; no other metadata field changed, and the game stays
+  public with BGS version `1` and `meta.bots: true`. The English CMS rules page was updated
+  (title and visibility preserved). The live new-game form shows team play only for 4 players,
+  two-player mode only for 2, only the 51 end on the large board and no third-bonus checkbox
+  under the 2016 edition. Host activation of the engine was not checked. Snapshots are ignored
+  under `release/publish/20261209-204135-28cecf2/`.
 
 ## Faster bots with memory (2 December 2026)
 
