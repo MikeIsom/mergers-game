@@ -11,7 +11,11 @@ Source: <https://github.com/boardgamers/mergers-game>. The live game is public; 
   the start of each turn although 1962 keeps them in hand (§17.3). New two-tile games record
   `twoTilesEndDraw`; two-tile games logged before also replace dead tiles at the start of the
   turn, and replay exactly. The English CMS rules no longer mention a start-of-turn swap.
-- `pnpm check` passed (343 engine and 78 viewer tests).
+- `pnpm check` passed (343 engine and 78 viewer tests). Published source commit `6175314`:
+  engine `0.0.17` (hosted archive matches the local tarball; public, BGS version `1`; viewer
+  stays `0.0.26`; setup options unchanged), then the English CMS rules, after checking the live
+  page matched the previous release. Host activation was not checked. Snapshots are ignored
+  under `release/publish/20261213-070843-6175314/`.
 
 ## Shorter endings on the large board (9 December 2026)
 
