@@ -74,8 +74,11 @@ they cannot buy anything.
 
 With `twoTiles` enabled (§15), each turn places two tiles:
 
-1. At the start of the turn, the active seat discards its permanently unplayable tiles
-   (§5.2) and draws replacements. They are not replaced at the end of the turn.
+1. Dead tiles are replaced only at the end of the turn, with the draw (§5.3): a tile that
+   is permanently unplayable (§5.2) when the turn starts stays in hand and cannot be placed.
+   Under the 1962 edition they stay in hand for good (§17.3). **[DECISION]** Two-tile games
+   created before this rule (init options without `twoTilesEndDraw`) also discard dead tiles
+   and draw replacements at the start of the turn, in every edition, also when replayed.
 2. Place the first tile and resolve everything it causes, including a full merger with
    every player's disposal decisions and, in two-player bank mode, the bank's tiles
    (§12.1.4), before the second tile.

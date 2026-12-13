@@ -41,6 +41,12 @@ export interface GameOptions {
 	 * §4.1). Two-tile games logged before them lack it and keep the original limits.
 	 */
 	twoTilesRelaxed?: true;
+	/**
+	 * Set with twoTiles in games created since dead tiles are replaced only at the end of the
+	 * turn (rules.md §4.1). Two-tile games logged before lack it and also replace them at the
+	 * start of the turn, also when replayed.
+	 */
+	twoTilesEndDraw?: true;
 	/** Omitted when off, like stockSwap. */
 	limitedLog?: true;
 	/**
@@ -252,6 +258,9 @@ export function normalizeOptions(
 		options.twoTiles = true;
 		if (recorded === undefined || recorded.twoTilesRelaxed === true) {
 			options.twoTilesRelaxed = true;
+		}
+		if (recorded === undefined || recorded.twoTilesEndDraw === true) {
+			options.twoTilesEndDraw = true;
 		}
 	}
 	if (raw.handSize !== undefined) {

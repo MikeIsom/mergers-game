@@ -1,7 +1,17 @@
-# Acquire — 9 December 2026
+# Acquire — 13 December 2026
 
-BGS registration: `acquire`, version `1`. Release artifacts: engine `0.0.16`, viewer `0.0.26`.
+BGS registration: `acquire`, version `1`. Release artifacts: engine `0.0.17`, viewer `0.0.26`.
 Source: <https://github.com/boardgamers/mergers-game>. The live game is public; preserve its current visibility when updating.
+
+## Two-tile dead tiles at the end of the turn (13 December 2026)
+
+- Engine `0.0.17` only. New two-tile games replace dead tiles only at the end of the turn,
+  with the draw, like one-tile games: a tile dead when the turn starts stays in hand, unplayable
+  (rules.md §4.1). This also fixes the 1962 edition with two tiles, which discarded dead tiles at
+  the start of each turn although 1962 keeps them in hand (§17.3). New two-tile games record
+  `twoTilesEndDraw`; two-tile games logged before also replace dead tiles at the start of the
+  turn, and replay exactly. The English CMS rules no longer mention a start-of-turn swap.
+- `pnpm check` passed (343 engine and 78 viewer tests).
 
 ## Shorter endings on the large board (9 December 2026)
 
